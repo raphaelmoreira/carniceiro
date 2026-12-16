@@ -356,8 +356,10 @@ const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
   'gi');
-const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source + '|\\be\\s+');
+const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
+  '|\\be\\s+(?=' + [...RE_VERBO.map(([re])=>re.source),'(?:da|de|faca|faz)\\b'].join('|') + ')','g');
 const RE_COUNT_ONLY_PREFIX = /^(?:(?:so|somente|apenas|por|durante|exatamente)\b\s*)*$/;
+const isStepVerb = verbo => verbo==='correr' || verbo==='andar';
 
 function findCountVerb(text, last=true){
   let result=null;
@@ -369,17 +371,27 @@ function findCountVerb(text, last=true){
 }
 
 function stepCountContext(text,start,end){
-  const clauses=text.slice(0,start).split(RE_STEP_CLAUSE_BREAK);
-  const before=clauses.at(-1).trim();
+  const prefix=text.slice(0,start),clauses=[];
+  let offset=0;
+  for(const delimiter of prefix.matchAll(RE_STEP_CLAUSE_BREAK)){
+    clauses.push(prefix.slice(offset,delimiter.index));
+    offset=delimiter.index+delimiter[0].length;
+  }
+  const before=prefix.slice(offset).trim();
   const leading=findCountVerb(before);
-  if(leading) return {verbo:leading.verbo,end};
+  if(isStepVerb(leading?.verbo)) return {verbo:leading.verbo,end};
 
   const after=text.slice(end).split(RE_STEP_CLAUSE_BREAK,1)[0];
   const trailing=findCountVerb(after,false);
-  if(trailing) return {verbo:trailing.verbo,end:end+trailing.end};
+  if(isStepVerb(trailing?.verbo)) return {verbo:trailing.verbo,end:end+trailing.end};
 
-  const previous=RE_COUNT_ONLY_PREFIX.test(before) && findCountVerb(clauses.at(-2) || '');
-  return {verbo:previous?.verbo ?? null,end};
+  if(RE_COUNT_ONLY_PREFIX.test(before)){
+    for(let i=clauses.length-1;i>=0;i--){
+      const previous=findCountVerb(clauses[i]);
+      if(previous) return {verbo:isStepVerb(previous.verbo) ? previous.verbo : null,end};
+    }
+  }
+  return {verbo:null,end};
 }
 
 function contagensDaFrase(f){
@@ -471,7 +483,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
     const steps=new Map();
     for(const c of nums){
-      if(c.tipo!=='passos' || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
+      if(c.tipo!=='passos' || !isStepVerb(c.verbo)) continue;
       if(source[c.sourceIndex]?.verbo!==c.verbo ||
          source.filter(a=>a.verbo===c.verbo).length!==1 ||
          plano.filter(a=>a.verbo===c.verbo).length!==1) continue;

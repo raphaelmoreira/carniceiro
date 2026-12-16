@@ -179,6 +179,25 @@ test('a verb after a step count owns it without overwriting model step limits',(
   }
 });
 
+test('a following jump cannot claim the running steps before it',()=>{
+  const via=t.parsePlano('correr 1s\npular').map(t.daIA);
+  const p=t.casarContagens(via,'Corra, 8 passos antes de pular');
+  assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+    ['correr','passos',8],['pular','imediato',null]
+  ]);
+});
+
+test('step counts stay attached across joined modifiers and intervening verbless clauses',()=>{
+  for(const phrase of [
+    'Corra depressa e com cuidado por nove passos',
+    'Corra, depressa, depois, só nove passos'
+  ]){
+    const via=t.parsePlano('correr 1s').map(t.daIA);
+    const [a]=t.casarContagens(via,phrase);
+    assert.deepEqual([a.ate_tipo,a.ate_quantidade],['passos',9]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
