@@ -132,11 +132,15 @@ permissões e disponibilidade próprias.
 Sem dependências, com Node.js 22+:
 
 ```
-node --test tests/prompt-api.test.cjs
+node --test tests/*.test.cjs
 ```
 
 São regressões com a API simulada, não testes de inferência real. Ajudam a verificar
 os estados, downloads e fallback sem exigir um modelo instalado na máquina de CI.
+Também verificam a instalação de pacotes de voz: indicador indeterminado e tempo
+decorrido durante a espera, conclusão, falha e proteção contra downloads duplicados.
+`SpeechRecognition.install()` não fornece porcentagem de download; por isso a
+barra de voz mostra atividade, não uma estimativa de quanto falta.
 
 ## Arquitetura
 
