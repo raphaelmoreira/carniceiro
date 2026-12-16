@@ -79,6 +79,14 @@ test('waiting after a walk does not take the destination from the walk',()=>{
   ]);
 });
 
+test('counts on negated actions do not overwrite the preceding action',()=>{
+  const phrase='Ande por 2 segundos, não rasteje por 5 segundos';
+  const fields=a=>[a.verbo,a.ate_tipo,a.ate_quantidade];
+  assert.deepEqual(t.compileDeterministic(phrase).plano.map(fields),[['andar','tempo',2]]);
+  const via=t.parsePlano('andar 2s').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(fields),[['andar','tempo',2]]);
+});
+
 test('adjacent repeated jump orders retain each count and intensity',()=>{
   for(const second of ['forte','leve']){
     const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
