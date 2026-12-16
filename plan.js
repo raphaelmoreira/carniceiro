@@ -147,7 +147,7 @@ const RE_EQ = [
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
 
 function splitClauses(t){
-  return t.split(/[,.;]+|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
+  return t.split(/[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
           .map(s=>s.trim()).filter(Boolean);
 }
 
@@ -190,7 +190,7 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
 }
 
 function parse(frase){
-  const raw = norm(frase);
+  const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
   const descartes = [];
   const contagens = [];
 
@@ -242,7 +242,7 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?)\\b')))) { ate_tipo='passos'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(\d+) bracadas?/)))                      { ate_tipo='bracadas'; qtd=+m[1]; }
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
-    else if((m = cl.match(/(?:em|por|durante) (\d+) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
+    else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
     else {
       const z = MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl));
       if(z && /\bate\b|\bchegar\b/.test(cl)){ ate_tipo='alvo'; alvo=z; }
@@ -342,14 +342,14 @@ function expandirImpulsos(plano){
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
 const RE_CONTAGEM = new RegExp(
-  '(\\d+|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
+  '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
   'gi');
 
 function contagensDaFrase(f){
   const out = [];
   for(const m of norm(f).matchAll(RE_CONTAGEM)){
-    const n = /^\d+$/.test(m[1]) ? +m[1] : NUMEXT[m[1]];
+    const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
     let tipo;
     if(/^passo|^passada/.test(u))            tipo = 'passos';

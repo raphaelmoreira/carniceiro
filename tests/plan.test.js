@@ -74,3 +74,15 @@ test('adjacent repeated jump orders retain each count and intensity',()=>{
     assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
   }
 });
+
+test('decimal seconds use both Portuguese comma and decimal point',()=>{
+  for(const number of ['2,5','2.5']){
+    const phrase='Pare por '+number+' segundos';
+    const p=t.compileDeterministic(phrase).plano;
+    assert.equal(p.length,1);
+    assert.equal(p[0].ate_tipo,'tempo');
+    assert.equal(p[0].ate_quantidade,2.5);
+    const via=t.casarContagens([t.acao('parar')],phrase);
+    assert.equal(t.normalizePlan(via)[0].ate_quantidade,2.5);
+  }
+});
