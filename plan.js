@@ -262,8 +262,7 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
     else {
-      const destinos = MANIFEST.flatMap(n =>
-        Array.from(cl.matchAll(new RegExp('\\bate (?:[ao]s? )?'+n+'\\b','g')),()=>n));
+      const destinos = MANIFEST.filter(n => new RegExp('\\bate (?:[ao]s? )?'+n+'\\b').test(cl));
       alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
       alvo = alvoExplicito || MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl)) || null;
       if(alvo) ate_tipo='alvo';

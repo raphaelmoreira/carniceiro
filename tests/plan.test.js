@@ -303,6 +303,14 @@ test('joined destinations do not overwrite a correct model destination',()=>{
   }
 });
 
+test('repeating one explicit destination does not make it ambiguous',()=>{
+  const phrase='Da beirada corre até a chegada e até a chegada';
+  const base=t.parse(phrase);
+  const via=t.parsePlano('correr beirada').map(t.daIA);
+  assert.equal(base.plano[0].ate_alvo,'chegada');
+  assert.equal(t.reconciliarPlano(via,phrase,base)[0].ate_alvo,'chegada');
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
