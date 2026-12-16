@@ -298,6 +298,29 @@ test('rejected AI plans are not cached and the same order can retry the model',a
   assert.equal(calls,2);
 });
 
+test('Edge rejects an unrelated first plan and caches only the successful retry for the exact order',async()=>{
+  const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
+  const prompts=[];
+  const h=harness({edge:true, api:{availability:async()=>'available',create:async()=>({
+    prompt:async text=>{
+      prompts.push(text);
+      return prompts.length===1 ? 'cambalhota\ncambalhota' : 'andar 8p\npular forte\ncorrer\ncorrer\ncorrer';
+    },destroy(){}
+  })}});
+  const first=await h.ctx.compile(phrase);
+  assert.equal(first.fonte,'determinístico (IA falhou)');
+  assert.match(h.ctx.ultimoErroModelo,/não corresponde/);
+  assert.ok(first.plano.every(a=>a.verbo!=='cambalhota'));
+  const second=await h.ctx.compile(phrase);
+  assert.match(second.fonte,/^IA local do Edge .*\(chamada 2\)$/);
+  assert.doesNotMatch(second.fonte,/cache/);
+  assert.deepEqual(Array.from(second.plano,a=>a.verbo),['andar','pular','correr','correr','correr']);
+  assert.equal(second.plano[0].ate_quantidade,8);
+  assert.match((await h.ctx.compile(phrase)).fonte,/cache/);
+  await h.ctx.compile(phrase.toUpperCase());
+  assert.deepEqual(prompts,[phrase,phrase,phrase.toUpperCase()]);
+});
+
 test('session status updates preserve its blueprint-only visibility',()=>{
   const h=harness();
   h.ctx.pintaSessao();

@@ -6,7 +6,7 @@ const W=1800,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
 let planTools=createPlanTools(MANIFEST);
-let {acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=planTools;
+let {acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
 let ultimoErroModelo=null,ultimaLatencia=null,ultimoContexto=null,ultimaVoz=null;
 const latencias=[];
 let simulation=createSimulation(FASES[0]),P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos;
@@ -170,20 +170,23 @@ let cancelarIA = null;
 // Mesma frase, plano igual: a 2a vez sai instantânea e sem custo. Cobre o
 // jogador repetindo tentativa e as fases com cronômetro.
 const cachePlano = new Map();
-const chaveCache = f => JSON.stringify([MANIFEST,!!$('usarSchema').checked,norm(f)]);
+const chaveCache = frase => JSON.stringify([MANIFEST,!!$('usarSchema').checked,frase]);
 
-async function compileWithModel(frase){
+async function compileWithModel(frase, planoBase){
   const ch = chaveCache(frase);
   if(cachePlano.has(ch)){
     ultimaLatencia = 0;
-    return cachePlano.get(ch).map(a=>({...a}));
+    return {plano:cachePlano.get(ch).map(a=>({...a})),emCache:true};
   }
   const r = await compileWithModelReal(frase);
   if(!r) return null;
   try{
+    const verbosBase=new Set(planoBase.map(a=>a.verbo));
+    if(verbosBase.size && !r.some(a=>verbosBase.has(a.verbo)))
+      throw Error('a resposta da IA não corresponde aos movimentos da ordem');
     const accepted=normalizePlan(casarContagens(r,frase));
     cachePlano.set(ch,accepted.map(a=>({...a})));
-    return accepted;
+    return {plano:accepted,emCache:false};
   }catch(e){
     ultimoErroModelo=String(e.message||e);
     return null;
@@ -226,9 +229,9 @@ async function compile(frase){
   ultimoErroModelo = null;
   const modo = document.querySelector('input[name=motor]:checked').value;
   if(modo === 'auto'){
-    const via = await compileWithModel(frase);
-    if(via) return {plano:via, descartes,
-      fonte:`${nomeModelo()} · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
+    const via = await compileWithModel(frase,plano);
+    if(via) return {plano:via.plano, descartes,
+      fonte:`${nomeModelo()} · ${via.emCache ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }
   if(plano.length) return {plano:normalizePlan(casarContagens(plano,frase,false)), descartes,
     fonte: modo === 'parser' ? 'determinístico (escolhido)'
@@ -372,7 +375,7 @@ function tick(now){
   renderPlan();
   requestAnimationFrame(tick);
 }
-let lastDescartes = [], lastFonte = '—';
+let lastDescartes = [], lastFonte = '—', lastFrase = '';
 
 // A mesma ação aceita pelo motor, sem a notação de diagnóstico.
 function playerAction(a){
@@ -449,7 +452,7 @@ function carregarFase(i){
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
   invalidateCompilation();
   planTools=createPlanTools(MANIFEST);
-  ({acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=planTools);
+  ({acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
   $('inputFeedback').textContent='';
@@ -459,7 +462,8 @@ function carregarFase(i){
 }
 
 function syncState(){ ({P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos}=simulation.state()); }
-function resetLevel(plan=[]){
+function resetLevel(plan=[],frase=''){
+  lastFrase=frase;
   simulation=createSimulation(FASES[faseAtual],plan); syncState(); camX=0; clock.reset();
 }
 
@@ -473,7 +477,7 @@ $('run').addEventListener('click',async()=>{
     const result=await compile(frase);
     if(id!==requestId || level!==faseAtual) return;
     lastDescartes=result.descartes;lastFonte=result.fonte;
-    resetLevel(result.plano);
+    resetLevel(result.plano,frase);
     if(!result.plano.length) $('inputFeedback').textContent='Não entendi a ordem. Use verbos como correr, andar ou pular e diga quando trocar de movimento.';
     else $('inputFeedback').textContent='';
     renderPlan();
@@ -765,9 +769,9 @@ function snapshot(){
   return {
     build: 81,
     replay: {engineVersion:ENGINE_VERSION, levelId:FASES[faseAtual].id, levelVersion:FASES[faseAtual].version, plan:simulation.acceptedPlan},
-    frase: $('frase').value.trim(),
+    frase: lastFrase,
     fonte: lastFonte,
-    palavras: contaPalavras($('frase').value) + '/' + ORCAMENTO,
+    palavras: contaPalavras(lastFrase) + '/' + ORCAMENTO,
     orcamento: {fase: FASES[faseAtual].nome, folga: FASES[faseAtual].folga,
                 obstaculos: OBSTACULOS.length, teto: ORCAMENTO},
     schemaForcado: $('usarSchema').checked,
