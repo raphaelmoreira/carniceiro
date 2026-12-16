@@ -135,7 +135,7 @@ const RE_VERBO = [
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
-  [/\\bfraco\\b|devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
+  [/fraco|devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
 ];
 const RE_EQ = [
   [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
