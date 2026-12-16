@@ -453,8 +453,12 @@ function casarContagens(plano, frase, collapseRepetitions=true){
       let expandedOffset=0;
       requested.items.forEach((item,slot)=>{
         const count=counts.find(c=>c.sourceIndex===item.index && combina(item.action,c));
-        const templateIndex=emitted.items.length===requested.items.length ? slot
+        let templateIndex=emitted.items.length===requested.items.length ? slot
           : Math.min(expandedOffset,emitted.items.length-1);
+        const matching=emitted.items.findIndex((candidate,index)=>index>=templateIndex &&
+          candidate.action.intensidade===item.action.intensidade &&
+          candidate.action.equilibrio===item.action.equilibrio);
+        if(matching>=0) templateIndex=matching;
         const a={...emitted.items[templateIndex].action,repetir:count?.n || 1};
         if(count) a.corrigida='repetições explícitas: '+count.n;
         out.push(a);

@@ -141,3 +141,10 @@ test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const p=t.compileDeterministic(phrase).plano;
   assert.equal(p.filter(a=>a.verbo==='pular').length,3);
 });
+
+test('surplus model lines cannot hide a later explicitly different intensity',()=>{
+  const phrase='Pule leve 2 vezes, pule forte';
+  const via=t.parsePlano('pular fraco\npular fraco\npular fraco\npular forte').map(t.daIA);
+  const p=t.normalizePlan(t.casarContagens(via,phrase));
+  assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco','forte']);
+});
