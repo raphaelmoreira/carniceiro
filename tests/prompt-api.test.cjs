@@ -211,6 +211,19 @@ test('Edge step counts override seconds even when the model interprets other act
   }
 });
 
+test('Edge repairs the first run in the reported phrase even when other actions differ', async () => {
+  const phrase = 'Corre 8 passos e dá um pulão e depois sai correndo.';
+  for(const middle of ['pular forte\n','pular forte\nparar 1s\n','']){
+    const h = harness({edge:true, api:{availability:async () => 'available', create:async () => ({
+      prompt:async () => 'correr 8s\n'+middle+'correr', destroy(){}
+    })}});
+    const result = await h.ctx.compile(phrase);
+    assert.match(result.fonte, /^IA local do Edge/);
+    const runs=Array.from(result.plano).filter(a=>a.verbo==='correr');
+    assert.deepEqual(runs.map(a=>[a.ate_tipo,a.ate_quantidade]),[['passos',8],['sempre',null]]);
+  }
+});
+
 test('malformed or invalid JSON is rejected and the full compiler falls back safely', async () => {
   const h = harness({api:{availability:async () => 'available', create:async () => ({
     prompt:async () => '[{"verbo":"voar"}]', destroy(){}

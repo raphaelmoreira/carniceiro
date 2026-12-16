@@ -143,6 +143,15 @@ test('step repair does not guess between multiple model runs when structures dif
   assert.deepEqual(t.casarContagens(via,phrase),original);
 });
 
+test('step repair matches repeated runs by occurrence and leaves explicit seconds alone',()=>{
+  const phrase='Corra 3 passos, pule, corra por 2 segundos, pule, corra 8 passos';
+  const via=t.parsePlano('correr 3s\npular\nparar 1s\ncorrer 2s\npular\ncorrer chegada').map(t.daIA);
+  const p=t.casarContagens(via,phrase);
+  assert.deepEqual(p.filter(a=>a.verbo==='correr').map(a=>[a.ate_tipo,a.ate_quantidade,a.ate_alvo]),[
+    ['passos',3,null],['tempo',2,null],['passos',8,null]
+  ]);
+});
+
 test('step repair does not give an unrecognized walk command’s steps to the preceding run',()=>{
   for(const [phrase,modelRun,expectedRun] of [
     ['Corra 3 passos, dê 8 passos','3p',['passos',3]],

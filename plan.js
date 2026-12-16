@@ -44,7 +44,7 @@ function schemaFor(manifest){
         verbo:         {type:'string', enum:VERBOS},
         intensidade:   {type:'string', enum:INTENS},
         equilibrio:    {type:'string', enum:EQUIL},
-        ate_tipo:      {type:'string', enum:ATE},
+        ate_tipo:      {type:'string', enum:ATE, description:'Use passos for passos/passadas; use tempo for segundos, never for passos.'},
         ate_quantidade:{type:'integer', minimum:0, maximum:60},
         ate_alvo:      {type:'string', enum:[...manifest, 'nenhum']}
       },
@@ -78,8 +78,9 @@ dita, a intensidade é normal e você a omite. Copiar valor de exemplo é erro g
 Repetição vale para QUALQUER verbo, contínuo ou não: se o jogador escreveu o
 verbo N vezes, saem N linhas. "corre, corre" são duas linhas de correr, não uma.
 Nunca funda linhas repetidas achando que é ênfase.
-Só não repita para expressar contagem: "corre 8 passos" é UMA linha com
-condição, não oito linhas.
+Só não repita para expressar contagem: "corre 8 passos" vira UMA linha
+"correr 8p", nunca "correr 8s". Em JSON, use ate_tipo "passos" e
+ate_quantidade 8; "tempo" é para segundos, não para passos.
 Só existem esses 7 verbos: pedido fora deles vira o mais próximo.
 Nunca recuse, nunca responda vazio.
 
@@ -482,17 +483,23 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
   // The model can recognize instructions outside the fallback vocabulary.
   // Never collapse its groups across a pause or another action absent from
-  // the source parser. Only repair steps with an unambiguous action match.
+  // the source parser. Match step actions by occurrence when none are missing
+  // or added for that verb.
   if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
-    const steps=new Map();
-    for(const c of nums){
-      if(c.tipo!=='passos' || !isStepVerb(c.verbo)) continue;
-      if(source[c.sourceIndex]?.verbo!==c.verbo ||
-         source.filter(a=>a.verbo===c.verbo).length!==1 ||
-         plano.filter(a=>a.verbo===c.verbo).length!==1) continue;
-      steps.set(c.verbo,c);
+    const matched=new Map();
+    for(const verbo of ['correr','andar']){
+      const sourceSlots=source.map((a,i)=>a.verbo===verbo ? i : -1).filter(i=>i>=0);
+      const modelSlots=plano.map((a,i)=>a.verbo===verbo ? i : -1).filter(i=>i>=0);
+      if(sourceSlots.length!==modelSlots.length) continue;
+      sourceSlots.forEach((sourceIndex,i)=>matched.set(sourceIndex,modelSlots[i]));
     }
-    return plano.map(a=>steps.has(a.verbo) ? applyCount({...a},steps.get(a.verbo)) : a);
+    const actions=plano.slice();
+    for(const c of nums){
+      if(c.tipo!=='passos' || source[c.sourceIndex]?.verbo!==c.verbo) continue;
+      const index=matched.get(c.sourceIndex);
+      if(index!==undefined) actions[index]=applyCount({...actions[index]},c);
+    }
+    return actions;
   }
   let cursor=0;
   for(const emitted of emittedGroups){
