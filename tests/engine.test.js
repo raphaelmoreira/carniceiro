@@ -59,6 +59,21 @@ test('crawl strokes complete by cycle; repeated impulses all actually fire',()=>
   assert.ok(jumps.dur.every(t=>t>=.28));
 });
 
+test('a jump waits for the requested number of running steps on unobstructed ground',()=>{
+  const results=[1,8].map(steps=>{
+    const {plano}=tools.compileDeterministic(`Corre ${steps} passos e pula`);
+    const r=run(plano,{level:flat});
+    assert.deepEqual(r.status,['ok','ok']);
+    assert.equal(r.totals.passos,steps);
+    assert.equal(r.totals.impulsos,1);
+    return r;
+  });
+  const [one,eight]=results;
+  assert.ok(one.dur[0]<1);
+  assert.ok(eight.dur[0]>one.dur[0]);
+  assert.ok(eight.xIni[1]>one.xIni[1]);
+});
+
 test('vague nonfinal action advances; an already-reached target is visible',()=>{
   const r=run([action('andar'),action('parar','normal','tempo',1)],{level:flat});
   assert.deepEqual(r.status,['ok','ok']);

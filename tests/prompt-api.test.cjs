@@ -197,6 +197,20 @@ test('compact conditions cover steps, strokes and decimal seconds', () => {
     [['passos',8],['bracadas',11],['tempo',1.5]]);
 });
 
+test('Edge step counts override seconds even when the model interprets other actions differently', async () => {
+  const h = harness({edge:true, api:{availability:async () => 'available', create:async () => ({
+    prompt:async () => 'correr 1s\npular\nrastejar 20b', destroy(){}
+  })}});
+  for(const steps of [1,8]){
+    const phrase = `Corre ${steps} passos, dá um pulão, depois se abaixo e vai se arrastando por 20 abraçadas até chegar.`;
+    const result = await h.ctx.compile(phrase);
+    assert.match(result.fonte, /^IA local do Edge/);
+    assert.deepEqual(Array.from(result.plano, a => [a.verbo,a.ate_tipo,a.ate_quantidade]), [
+      ['correr','passos',steps], ['pular','imediato',null], ['rastejar','bracadas',20]
+    ]);
+  }
+});
+
 test('malformed or invalid JSON is rejected and the full compiler falls back safely', async () => {
   const h = harness({api:{availability:async () => 'available', create:async () => ({
     prompt:async () => '[{"verbo":"voar"}]', destroy(){}

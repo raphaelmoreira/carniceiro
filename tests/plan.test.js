@@ -136,6 +136,98 @@ test('numeric repair never merges across a model-recognized pause',()=>{
   assert.deepEqual(p.map(a=>a.verbo),['pular','pular','parar','pular','pular','pular']);
 });
 
+test('step repair does not guess between multiple model runs when structures differ',()=>{
+  const phrase='Corra 8 passos, pule';
+  const via=t.parsePlano('correr 1s\nparar 1s\ncorrer 8p\npular').map(t.daIA);
+  const original=structuredClone(via);
+  assert.deepEqual(t.casarContagens(via,phrase),original);
+});
+
+test('step repair does not give an unrecognized walk command’s steps to the preceding run',()=>{
+  for(const [phrase,modelRun,expectedRun] of [
+    ['Corra 3 passos, dê 8 passos','3p',['passos',3]],
+    ['Corra 3 passos, dê 8 passos','1s',['passos',3]],
+    ['Corra, dê 8 passos','1s',['tempo',1]]
+  ]){
+    const via=t.parsePlano(`correr ${modelRun}\nandar 8p`).map(t.daIA);
+    const p=t.casarContagens(via,phrase);
+    assert.deepEqual(p.map(a=>[a.ate_tipo,a.ate_quantidade]),[expectedRun,['passos',8]]);
+  }
+});
+
+test('step repair accepts a count-only phrase after a comma when model actions differ',()=>{
+  const phrase='Corra devagar, só 1 passo, pule, se abaixe';
+  const via=t.parsePlano('correr fraco 1s\npular').map(t.daIA);
+  const p=t.casarContagens(via,phrase);
+  assert.deepEqual(p.map(a=>[a.verbo,a.intensidade,a.ate_tipo,a.ate_quantidade]),[
+    ['correr','fraco','passos',1],['pular','normal','imediato',null]
+  ]);
+});
+
+test('a verb after a step count owns it without overwriting model step limits',()=>{
+  const phrase='Corra 3 passos, 8 passos caminhando';
+  for(const [transport,runSteps] of [
+    ['correr 3p\nandar 8p',3],
+    ['correr 1s\nandar 1s',3],
+    ['correr 2p\nandar 1s',2]
+  ]){
+    const via=t.parsePlano(transport).map(t.daIA);
+    const p=t.casarContagens(via,phrase);
+    assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+      ['correr','passos',runSteps],['andar','passos',8]
+    ]);
+  }
+});
+
+test('a following jump cannot claim the running steps before it',()=>{
+  const via=t.parsePlano('correr 1s\npular').map(t.daIA);
+  const p=t.casarContagens(via,'Corra, 8 passos antes de pular');
+  assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+    ['correr','passos',8],['pular','imediato',null]
+  ]);
+});
+
+test('step counts stay attached across joined modifiers and intervening verbless clauses',()=>{
+  for(const phrase of [
+    'Corra depressa e com cuidado por nove passos',
+    'Corra, depressa, depois, só nove passos'
+  ]){
+    const via=t.parsePlano('correr 1s').map(t.daIA);
+    const [a]=t.casarContagens(via,phrase);
+    assert.deepEqual([a.ate_tipo,a.ate_quantidade],['passos',9]);
+  }
+});
+
+test('advance takes its own step count without replacing the run duration',()=>{
+  for(const verb of ['avance','avança','avançar','avançando']){
+    const phrase=`Corra por 1 segundo, ${verb}, só 8 passos`;
+    const via=t.parsePlano('correr 1s\nandar 1s').map(t.daIA);
+    for(const p of [t.casarContagens(via,phrase),t.compileDeterministic(phrase).plano]){
+      assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+        ['correr','tempo',1],['andar','passos',8]
+      ]);
+    }
+  }
+});
+
+test('advanced posture does not add a walking action',()=>{
+  for(const phrase of ['Pule com o tronco avançado','Pule com a postura avançada']){
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>a.verbo),['pular']);
+  }
+});
+
+test('step repair cannot replace an explicitly timed run',()=>{
+  for(const [phrase,transport] of [
+    ['Corra por 2 segundos, só 8 passos, pule','correr 1s\npular'],
+    ['Corra por 2 segundos, só 8 passos, pule, se abaixe','correr 2s\npular'],
+    ['Corra por dois segundos, só 8 passos','correr 1s']
+  ]){
+    const [a]=t.casarContagens(t.parsePlano(transport).map(t.daIA),phrase);
+    assert.deepEqual([a.ate_tipo,a.ate_quantidade],['tempo',2]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;

@@ -130,7 +130,7 @@ const RE_VERBO = [
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
   [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
-  [/\b(and|caminh|levant|marcha)\w*/, 'andar'],
+  [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
@@ -145,9 +145,10 @@ const RE_EQ = [
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
+const RE_CLAUSE_BREAK = /[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
 
 function splitClauses(t){
-  return t.split(/[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
+  return t.split(RE_CLAUSE_BREAK)
           .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
             const parts=cl.split(/\be\s+/),out=[];
             for(const part of parts){
@@ -347,18 +348,57 @@ function expandirImpulsos(plano){
 }
 
 // A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
-// um alvo no lugar. Regex é confiável justamente nisso. Então os números vêm do
-// texto cru e sobrescrevem o que o modelo disse, na ordem em que aparecem.
+// um alvo no lugar. Reconciliamos as contagens com o texto cru, sem substituir
+// condições de passos que o modelo já declarou.
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
   'gi');
+const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
+  '|\\be\\s+(?=' + [...RE_VERBO.map(([re])=>re.source),'(?:da|de|faca|faz)\\b'].join('|') + ')','g');
+const RE_COUNT_ONLY_PREFIX = /^(?:(?:so|somente|apenas|por|durante|exatamente)\b\s*)*$/;
+const isStepVerb = verbo => verbo==='correr' || verbo==='andar';
+
+function findCountVerb(text, last=true){
+  let result=null;
+  for(const [re,verbo] of RE_VERBO)
+    for(const match of text.matchAll(new RegExp(re.source,'g')))
+      if(!result || (last ? match.index>result.index : match.index<result.index))
+        result={verbo,index:match.index,end:match.index+match[0].length};
+  return result;
+}
+
+function stepCountContext(text,start,end){
+  const prefix=text.slice(0,start),clauses=[];
+  let offset=0;
+  for(const delimiter of prefix.matchAll(RE_STEP_CLAUSE_BREAK)){
+    clauses.push(prefix.slice(offset,delimiter.index));
+    offset=delimiter.index+delimiter[0].length;
+  }
+  const before=prefix.slice(offset).trim();
+  const leading=findCountVerb(before);
+  if(isStepVerb(leading?.verbo)) return {verbo:leading.verbo,end};
+
+  const after=text.slice(end).split(RE_STEP_CLAUSE_BREAK,1)[0];
+  const trailing=findCountVerb(after,false);
+  if(isStepVerb(trailing?.verbo)) return {verbo:trailing.verbo,end:end+trailing.end};
+
+  if(RE_COUNT_ONLY_PREFIX.test(before)){
+    for(let i=clauses.length-1;i>=0;i--){
+      const previous=findCountVerb(clauses[i]);
+      if(previous) return {verbo:isStepVerb(previous.verbo) ? previous.verbo : null,end};
+    }
+  }
+  return {verbo:null,end};
+}
 
 function contagensDaFrase(f){
   const out = [];
-  const text=norm(f).replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  const normalized=norm(f);
+  const text=normalized.replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  const stepText=text.replace(/(\d),(\d)/g,'$1.$2');
   for(const m of text.matchAll(RE_CONTAGEM)){
     const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
@@ -372,17 +412,17 @@ function contagensDaFrase(f){
     if(n > 0){
       // Bind a number to the verb the player attached it to, not merely to
       // the first compatible action emitted by the model.
-      const prefix=text.slice(0,m.index);
-      let verbo=null,last=-1;
-      for(const [re,v] of RE_VERBO)
-        for(const match of prefix.matchAll(new RegExp(re.source,'g')))
-          if(match.index>last){last=match.index;verbo=v;}
-      if(tipo==='rep:pular') verbo='pular';
-      if(tipo==='rep:cambalhota') verbo='cambalhota';
-      const clause=prefix.slice(last);
-      const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
-      const sourceIndex=parse(norm(f).slice(0,m.index+m[0].length)).plano.length-1;
-      out.push({n,tipo,verbo,intensidade,sourceIndex});
+      const end=m.index+m[0].length;
+      if(tipo==='passos'){
+        const context=stepCountContext(stepText,m.index,end);
+        const sourceIndex=context.verbo ? parse(normalized.slice(0,context.end)).plano.length-1 : -1;
+        out.push({n,tipo,verbo:context.verbo,sourceIndex});
+        continue;
+      }
+      const verbo=tipo==='rep:pular' ? 'pular' : tipo==='rep:cambalhota' ? 'cambalhota'
+        : findCountVerb(text.slice(0,m.index))?.verbo ?? null;
+      const sourceIndex=parse(normalized.slice(0,end)).plano.length-1;
+      out.push({n,tipo,verbo,sourceIndex});
     }
   }
   return out;
@@ -404,14 +444,18 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
   const source=parse(frase).plano;
+  const timedSlots=new Set(nums.filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo)
+    .map(c=>c.sourceIndex));
 
   const applyCount=(a,c)=>{
+    if(collapseRepetitions && a.ate_tipo==='passos') return a;
     if(c.tipo.startsWith('rep:')){
       a.repetir=c.n;
       return a;
     }
     const tipo=a.verbo==='rastejar' && c.tipo==='passos' ? 'bracadas'
       : (a.verbo==='correr'||a.verbo==='andar') && c.tipo==='bracadas' ? 'passos' : c.tipo;
+    if(tipo==='passos' && timedSlots.has(c.sourceIndex)) return a;
     if(a.ate_tipo!==tipo || a.ate_quantidade!==c.n)
       a.corrigida='contagem explícita: '+c.n+' '+c.tipo;
     a.ate_tipo=tipo;a.ate_quantidade=c.n;a.ate_alvo=null;
@@ -438,8 +482,18 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
   // The model can recognize instructions outside the fallback vocabulary.
   // Never collapse its groups across a pause or another action absent from
-  // the source parser: structure belongs to the model, not numeric repair.
-  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')) return plano;
+  // the source parser. Only repair steps with an unambiguous action match.
+  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
+    const steps=new Map();
+    for(const c of nums){
+      if(c.tipo!=='passos' || !isStepVerb(c.verbo)) continue;
+      if(source[c.sourceIndex]?.verbo!==c.verbo ||
+         source.filter(a=>a.verbo===c.verbo).length!==1 ||
+         plano.filter(a=>a.verbo===c.verbo).length!==1) continue;
+      steps.set(c.verbo,c);
+    }
+    return plano.map(a=>steps.has(a.verbo) ? applyCount({...a},steps.get(a.verbo)) : a);
+  }
   let cursor=0;
   for(const emitted of emittedGroups){
     const match=sourceGroups.findIndex((group,index)=>index>=cursor && group.verbo===emitted.verbo);
