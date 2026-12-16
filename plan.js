@@ -401,10 +401,17 @@ function casarContagens(plano, frase, collapseRepetitions=true){
       while(collapseRepetitions && fim + 1 < plano.length && plano[fim+1].verbo === a.verbo
             && plano[fim+1].intensidade===a.intensidade && plano[fim+1].equilibrio===a.equilibrio
             && (plano[fim+1].repetir || 1) === 1) fim++;
-      // Leave one emitted action for every later source order in this group.
-      const reserve=nums.slice(k+1).filter(next=>next.tipo.startsWith('rep:') &&
-        next.verbo===a.verbo && next.intensidade===a.intensidade).length;
-      fim=i+Math.min(c.n,Math.max(1,fim-i+1-reserve))-1;
+      // Only consecutive source repetition counts share this emitted group.
+      // A run count between two jumps is a boundary, not another reservation.
+      let reserve=0;
+      for(const next of nums.slice(k+1)){
+        if(!next.tipo.startsWith('rep:') || next.verbo!==a.verbo ||
+           next.intensidade!==a.intensidade) break;
+        reserve++;
+      }
+      const emitted=fim-i+1;
+      const consume=reserve ? Math.min(c.n,Math.max(1,emitted-reserve)) : emitted;
+      fim=i+consume-1;
       const emitidas = fim - i + 1;
       const alvo = Math.min(60, c.n);
       if(emitidas !== alvo) a.corrigida = `você disse ${c.n} ${a.verbo}s; a IA pôs ${emitidas}`;

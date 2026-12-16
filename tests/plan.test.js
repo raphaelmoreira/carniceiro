@@ -92,3 +92,12 @@ test('noun-based repetitions bind to jumps rather than the preceding run',()=>{
   assert.deepEqual(p.map(a=>a.verbo),['correr','pular','pular','pular']);
   assert.equal(p[0].ate_quantidade,4);
 });
+
+test('model repetition correction consumes only the current source group, including surplus',()=>{
+  const phrase='Pule 2 vezes, corra 3 passos, pule 2 vezes';
+  const p=t.parsePlano('pular\npular\ncorrer 3p\npular\npular').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(p,phrase)).map(a=>a.verbo),
+    ['pular','pular','correr','pular','pular']);
+  const surplus=t.parsePlano('pular\npular\npular\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(surplus,'Pule 3 vezes')).length,3);
+});
