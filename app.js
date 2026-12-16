@@ -138,7 +138,7 @@ function pintaSessao(){
   if(!el) return;
   const t = sessao ? 'sessão quente' : aquecendo ? 'aquecendo…' : 'sessão fria';
   el.textContent = t;
-  el.className = 'conta' + (sessao ? ' ok' : '');
+  el.className = 'conta blueprint-only' + (sessao ? ' ok' : '');
 }
 function preAquecer(){
   if(sessao || aquecendo) return aquecendo;

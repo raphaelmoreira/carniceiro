@@ -255,3 +255,11 @@ test('rejected AI plans are not cached and the same order can retry the model',a
   assert.match(second.fonte,/^IA local/);
   assert.equal(calls,2);
 });
+
+test('session status updates preserve its blueprint-only visibility',()=>{
+  const h=harness();
+  h.ctx.pintaSessao();
+  assert.match(h.$('sessao').className,/blueprint-only/);
+  h.run('sessao={}');h.ctx.pintaSessao();
+  assert.match(h.$('sessao').className,/blueprint-only/);
+});
