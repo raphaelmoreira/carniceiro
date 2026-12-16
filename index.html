@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Narre os movimentos do Carniceiro e ajude o boneco a vencer os desafios. Jogue com IA local quando disponível no navegador ou com o compilador determinístico.">
-<title>Carniceiro · Narre o movimento</title>
+<meta name="description" content="One Prompt Man: você narra, o boneco tenta. Planeje os movimentos em uma única ordem e assista ao caos, com IA local opcional.">
+<title>One Prompt Man · Você narra. Ele tenta.</title>
+<meta name="theme-color" content="#1F49C7">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://raphaelmoreira.github.io/one-prompt-man/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="One Prompt Man">
+<meta property="og:description" content="Você narra. Ele tenta. Uma ordem, um boneco e muitas maneiras de dar errado.">
+<meta property="og:url" content="https://raphaelmoreira.github.io/one-prompt-man/">
+<meta property="og:image" content="https://raphaelmoreira.github.io/one-prompt-man/assets/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One Prompt Man: um boneco em movimento dentro de um balão de comando azul.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -34,11 +46,15 @@
   .wrap{max-width:1120px;margin:0 auto;padding:20px 20px 48px}
 
   header{
-    display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
     padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--rule);
   }
   h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+  .brand{display:flex;align-items:center;gap:18px;margin-right:auto;max-width:100%}
+  .brand h1{min-width:0}
+  .brand-logo{display:block;width:268px;max-width:100%;height:auto}
   .sub{color:var(--muted);font-size:13px}
+  .brand .sub{width:auto;max-width:90px;flex:0 0 auto;font-size:12px;line-height:1.4;margin:0}
   .model{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
   .model b{font-weight:500;color:var(--ink)}
   .motor{display:flex;gap:12px;margin-left:auto;font-size:12.5px;color:var(--muted)}
@@ -159,7 +175,6 @@
   body[data-mode="player"] .hud{justify-content:flex-end}
   body[data-mode="player"] .model{display:none}
   body[data-mode="player"] .stage{background:#f3f2eb}
-  body[data-mode="player"] header .sub{margin-right:auto}
   .level-goal{font-size:15px;margin:0 0 12px}
   .player-status{min-height:24px;font-size:15px;text-align:center;color:var(--trace);margin:14px 0 0}
   .player-help{font-size:12px;color:var(--muted);margin:8px 0}
@@ -168,7 +183,9 @@
   @media(max-width:600px){
     .wrap{padding:16px 12px 30px!important}
     header{gap:9px}
-    .sub{width:65%}
+    .brand{width:100%;gap:12px;margin-bottom:6px}
+    .brand-logo{width:230px}
+    .brand .sub{max-width:80px;font-size:11px}
     .hud{gap:10px;flex-wrap:wrap;font-size:10px}
     button{padding:8px 10px}
   }
@@ -178,8 +195,10 @@
 <body data-mode="player">
 <div class="wrap">
   <header>
-    <h1>Carniceiro</h1>
-    <div class="sub">Você narra. Ele tenta.</div>
+    <div class="brand">
+      <h1><img class="brand-logo" src="./assets/one-prompt-man.svg" width="468" height="100" alt="One Prompt Man"></h1>
+      <p class="sub">Você narra.<br>Ele tenta.</p>
+    </div>
     <div class="motor blueprint-only">
       <label><input type="radio" name="motor" value="auto" checked> IA local (se disponível)</label>
       <label><input type="radio" name="motor" value="parser"> determinístico</label>
@@ -254,7 +273,7 @@
 
   <p id="levelGoal" class="level-goal"></p>
   <div class="stage">
-    <canvas aria-label="Cena do Carniceiro: evite os espinhos e chegue ao outro lado" id="cv" width="1800" height="680"></canvas>
+    <canvas aria-label="Cena de One Prompt Man: evite os espinhos e chegue ao outro lado" id="cv" width="1800" height="680"></canvas>
     <div class="hud">
       <div>passos <b id="hPassos">0</b></div>
       <div>braçadas <b id="hBracadas">0</b></div>

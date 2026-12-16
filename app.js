@@ -363,7 +363,7 @@ function tick(now){
   $('hAcao').textContent=a ? a.verbo : runner ? 'plano concluído' : '—';
   $('hVerdict').textContent=verdict;
   $('hVerdict').className='verdict '+(verdict.startsWith('chegou')?'win':verdict?'lose':'');
-  $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O Carniceiro está tentando…':'Escreva sua ordem e veja o que acontece.');
+  $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':'Escreva sua ordem e veja o que acontece.');
   renderPlan();
   requestAnimationFrame(tick);
 }

@@ -1,6 +1,8 @@
-# Carniceiro · One Prompt Man
+# One Prompt Man
 
-**[Jogar no navegador](https://raphaelmoreira.github.io/carniceiro/)**
+![One Prompt Man](assets/one-prompt-man.svg)
+
+**[Jogar no navegador](https://raphaelmoreira.github.io/one-prompt-man/)**
 
 Jogo 2D onde o jogador descreve, em poucas palavras, o que um boneco de palito deve
 fazer para atravessar a fase. Uma LLM traduz a frase em um plano de ações, e um
@@ -28,6 +30,10 @@ Em **Settings → Pages**, a origem deve ser **GitHub Actions**.
 Não há backend, chaves de API ou build: o modelo continua rodando localmente
 no navegador do jogador. Sem um modelo disponível, o modo automático usa o
 compilador determinístico. No **Modo blueprint**, também é possível forçar o compilador determinístico.
+
+## Identidade visual
+
+O logo vetorial está em `assets/one-prompt-man.svg`, o símbolo/ícone em `assets/icon.svg` e a imagem de compartilhamento em `assets/social-card.png`. Os SVGs usam contornos, sem fontes ou serviços externos.
 
 ## Arquivos
 
@@ -68,7 +74,7 @@ podem impedir o uso; a versão sozinha não comprova suporte.
 
 ### Ativar no Chrome
 
-1. Atualize o Chrome desktop e abra o [jogo em HTTPS](https://raphaelmoreira.github.io/carniceiro/).
+1. Atualize o Chrome desktop e abra o [jogo em HTTPS](https://raphaelmoreira.github.io/one-prompt-man/).
    Em dispositivos compatíveis, a Prompt API básica está disponível desde o
    Chrome 148 sem token de origin trial ou flags adicionais.
 2. Se o diagnóstico mostrar **API ausente**, abra `chrome://flags` e procure
@@ -90,7 +96,7 @@ podem impedir o uso; a versão sozinha não comprova suporte.
 4. Confira **Configurações → Copilot e IA → IA no dispositivo**: a opção deve estar
    habilitada. Em `edge://on-device-internals`, confira o estado do modelo e
    **Device performance class**; a documentação exige **Medium** ou superior.
-5. Reabra o [jogo em HTTPS](https://raphaelmoreira.github.io/carniceiro/) e siga a
+5. Reabra o [jogo em HTTPS](https://raphaelmoreira.github.io/one-prompt-man/) e siga a
    confirmação abaixo.
 
 O autor do projeto confirmou o funcionamento no Edge 159 em Windows após ativar
@@ -149,7 +155,7 @@ barra de voz mostra atividade, não uma estimativa de quanto falta.
 ## Jogador e blueprint
 
 A URL padrão abre a experiência enxuta: cena, objetivo, ordem, resultado e controles.
-[Modo blueprint](https://raphaelmoreira.github.io/carniceiro/?mode=blueprint)
+[Modo blueprint](https://raphaelmoreira.github.io/one-prompt-man/?mode=blueprint)
 preserva o plano compilado, os ajustes, os exemplos, o rastro, as zonas e diagnósticos.
 O botão alterna a visão sem reiniciar a tentativa: não há uma segunda versão do jogo.
 
