@@ -174,12 +174,18 @@ async function compileWithModel(frase){
   const ch = chaveCache(frase);
   if(cachePlano.has(ch)){
     ultimaLatencia = 0;
-    return cachePlano.get(ch).map(a => acao(a.verbo, a.intensidade, a.equilibrio,
-                                            a.ate_tipo, a.ate_quantidade, a.ate_alvo));
+    return cachePlano.get(ch).map(a=>({...a}));
   }
   const r = await compileWithModelReal(frase);
-  if(r) cachePlano.set(ch, r.map(a => ({...a})));
-  return r;
+  if(!r) return null;
+  try{
+    const accepted=normalizePlan(casarContagens(r,frase));
+    cachePlano.set(ch,accepted.map(a=>({...a})));
+    return accepted;
+  }catch(e){
+    ultimoErroModelo=String(e.message||e);
+    return null;
+  }
 }
 
 async function compileWithModelReal(frase){
@@ -218,11 +224,7 @@ async function compile(frase){
   ultimoErroModelo = null;
   const modo = document.querySelector('input[name=motor]:checked').value;
   if(modo === 'auto'){
-    let via = await compileWithModel(frase);
-    if(via) {
-      try{via=normalizePlan(casarContagens(via,frase));}
-      catch(e){ultimoErroModelo=String(e.message);via=null;}
-    }
+    const via = await compileWithModel(frase);
     if(via) return {plano:via, descartes,
       fonte:`${nomeModelo()} · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }

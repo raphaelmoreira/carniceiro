@@ -243,3 +243,15 @@ test('generation change destroys a late created session and rejects stale work',
   await assert.rejects(pending,{name:'AbortError'});
   assert.equal(destroyed,1);
 });
+
+test('rejected AI plans are not cached and the same order can retry the model',async()=>{
+  let calls=0;
+  const h=harness({api:{availability:async()=>'available',create:async()=>({
+    prompt:async()=>{calls++;return calls===1?Array(13).fill('correr 8p').join('\n'):'correr 8p';},destroy(){}
+  })}});
+  const first=await h.ctx.compile('corre 8 passos');
+  assert.match(first.fonte,/determinístico/);
+  const second=await h.ctx.compile('corre 8 passos');
+  assert.match(second.fonte,/^IA local/);
+  assert.equal(calls,2);
+});
