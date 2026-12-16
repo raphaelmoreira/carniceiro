@@ -169,3 +169,19 @@ test('joined noun and verb jump commands retain both source slots',()=>{
   const via=t.parsePlano('pular\npular\npular\npular\npular').map(t.daIA);
   assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
 });
+
+test('surplus model modifier runs cannot replace repeated requested modifiers',()=>{
+  const phrase='Pule forte 2 vezes, pule forte';
+  const via=t.parsePlano('pular forte\npular forte\npular fraco').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),['forte','forte','forte']);
+});
+test('surplus normal jumps cannot erase careful balance',()=>{
+  const phrase='Pule 2 vezes, pule com cuidado';
+  const via=t.parsePlano('pular\npular\npular\npular firme').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.equilibrio),['normal','normal','firme']);
+});
+test('ambiguous expanded AI modifiers are rejected rather than guessed',()=>{
+  const phrase='Pule leve 2 vezes, pule forte';
+  const via=t.parsePlano('pular\npular\npular').map(t.daIA);
+  assert.throws(()=>t.casarContagens(via,phrase),/modificadores/);
+});

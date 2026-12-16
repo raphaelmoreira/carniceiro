@@ -135,11 +135,11 @@ const RE_VERBO = [
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
-  [/devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
+  [/\\bfraco\\b|devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
 ];
 const RE_EQ = [
   [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
-  [/sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
+  [/descuidado|sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
 ];
 // cláusulas de propósito — descartadas, mas doam contagens explícitas
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
@@ -451,28 +451,24 @@ function casarContagens(plano, frase, collapseRepetitions=true){
       // Reconcile a whole consecutive impulse group against source slots.
       // Explicit counts and separate uncounted orders both retain their place;
       // surplus model lines are consumed, not left behind as extra jumps.
-      const modifierRuns=emitted.items.filter((candidate,index,items)=>index===0 ||
-        candidate.action.intensidade!==items[index-1].action.intensidade ||
-        candidate.action.equilibrio!==items[index-1].action.equilibrio);
-      let expandedOffset=0;
+      let modifierCursor=0;
       requested.items.forEach((item,slot)=>{
         const count=counts.find(c=>c.sourceIndex===item.index && combina(item.action,c));
-        let templateIndex=emitted.items.length===requested.items.length ? slot
-          : Math.min(expandedOffset,emitted.items.length-1);
-        // Never replace a model's one-to-one modifier mapping with a
-        // fallback default. Distinct model modifier runs are also slots.
-        let template=emitted.items[templateIndex].action;
-        if(modifierRuns.length===requested.items.length) template=modifierRuns[slot].action;
-        else if(emitted.items.length!==requested.items.length && item.action.intensidade!=='normal'){
-          const matching=emitted.items.findIndex((candidate,index)=>index>=templateIndex &&
+        let template=emitted.items[Math.min(slot,emitted.items.length-1)].action;
+        if(requested.items.length>1 && emitted.items.length!==requested.items.length){
+          // Expanded/surplus output has no stable positional slot mapping.
+          // Select only an actually emitted matching modifier; if unavailable,
+          // reject this ambiguous AI plan and let the deterministic fallback run.
+          const matching=emitted.items.findIndex((candidate,index)=>index>=modifierCursor &&
             candidate.action.intensidade===item.action.intensidade &&
             candidate.action.equilibrio===item.action.equilibrio);
-          if(matching>=0) template=emitted.items[matching].action;
+          if(matching<0) throw Error('Não foi possível reconciliar os modificadores das repetições');
+          modifierCursor=matching;
+          template=emitted.items[matching].action;
         }
         const a={...template,repetir:count?.n || 1};
         if(count) a.corrigida='repetições explícitas: '+count.n;
         out.push(a);
-        expandedOffset+=a.repetir;
       });
     }else{
       const actions=emitted.items.map(x=>({...x.action}));
