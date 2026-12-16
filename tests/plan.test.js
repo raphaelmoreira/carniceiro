@@ -341,6 +341,13 @@ test('mixed run repair preserves a destination explicitly named in a merged ordi
   assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
 });
 
+test('mixed run repair preserves the counted run when the ordinal slot has an explicit timer',()=>{
+  const phrase='Corra por 2 segundos e na oitava passada pule';
+  const via=t.parsePlano('correr\ncorrer 8p\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+    ['tempo:2s','passos:8','imediato']);
+});
+
 test('duplicate repair preserves every run requested by the player',()=>{
   const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
   const base=t.parse(phrase);

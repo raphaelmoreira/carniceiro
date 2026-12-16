@@ -474,12 +474,14 @@ function gruposPorVerbo(actions){
   return out;
 }
 
+const slotsComTempo = (nums, source) => new Set(nums
+  .filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo).map(c=>c.sourceIndex));
+
 function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDaFrase(frase)){
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
   const source=parse(frase).plano;
-  const timedSlots=new Set(nums.filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo)
-    .map(c=>c.sourceIndex));
+  const timedSlots=slotsComTempo(nums,source);
 
   const applyCount=(a,c)=>{
     if(collapseRepetitions && a.ate_tipo==='passos' && !c.ordinal) return a;
@@ -580,6 +582,7 @@ function reduzirAcoesExcedentes(plano, base, nums, frase){
      emitted.some((g,i)=>g.verbo!==requested[i].verbo)) return plano;
   const countSlots=new Set(nums.filter(c=>!c.tipo.startsWith('rep:') &&
     source[c.sourceIndex] && combina(source[c.sourceIndex],c)).map(c=>c.sourceIndex));
+  const timedSlots=slotsComTempo(nums,source);
   const texto=norm(frase);
   let mixedBeforeJump=false;
   const candidates=emitted.map(({items},i)=>{
@@ -593,7 +596,7 @@ function reduzirAcoesExcedentes(plano, base, nums, frase){
     if(actions.every(igual)) return actions.slice(0,slots.length);
 
     const [{index,action}]=slots, last=actions.at(-1);
-    const ordinal = slots.length===1 && nums.some(c=>c.ordinal && c.tipo==='passos' &&
+    const ordinal = slots.length===1 && !timedSlots.has(index) && nums.some(c=>c.ordinal && c.tipo==='passos' &&
       c.sourceIndex===index && c.verbo===action.verbo && action.ate_tipo==='passos' &&
       c.n===action.ate_quantidade);
     const terminal = (last.ate_tipo==='alvo' && last.ate_alvo && last.ate_quantidade==null &&
