@@ -1,0 +1,148 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+
+// Load the actual inline integration, without physics/rendering or a model download.
+const html = readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
+function section(start, end){
+  const a = html.indexOf(start), b = html.indexOf(end, a);
+  assert.ok(a >= 0 && b > a, `Missing integration section: ${start}`);
+  return html.slice(a, b);
+}
+const integration = section("let modelStatus =", 'function parsePlano(');
+const controls = section("$('baixar').addEventListener", '// conta só palavras');
+const compiler = section('async function compile(frase)', '/* ============================================================');
+
+function harness({api, edge = false, secure = true, policy, fastTimeout = false} = {}){
+  const elements = new Map();
+  const $ = id => {
+    if(!elements.has(id)) elements.set(id, {
+      textContent:'', innerHTML:'', style:{}, disabled:false, checked:false, value:'',
+      classList:{add(){}, remove(){}}, events:{},
+      addEventListener(name, fn){ this.events[name] = fn; },
+      click(){ return this.events.click?.(); }
+    });
+    return elements.get(id);
+  };
+  const ctx = vm.createContext({
+    $, console, performance, AbortController, clearTimeout,
+    setTimeout: (fn, ms) => setTimeout(fn, fastTimeout && ms === 5000 ? 10 : ms),
+    isSecureContext:secure, LanguageModel:api,
+    navigator:{userAgent:edge ? 'Chrome/159.0.0.0 Edg/159.0.0.0' : 'Chrome/159.0.0.0', platform:'Linux'},
+    location:{origin:'https://raphaelmoreira.github.io'},
+    document:{featurePolicy:policy, querySelectorAll:() => [], querySelector:() => ({value:'auto'})},
+    SYSTEM_BASE:'Alvos: ALVOS. Exemplo: ALVO1', MANIFEST:['chegada'],
+    norm:s => s, ultimoErroModelo:null, ultimaLatencia:0, latencias:[],
+    parse:() => ({plano:[{verbo:'correr'}], descartes:[]}), expandirImpulsos:p => p
+  });
+  vm.runInContext('self = window = top = globalThis;', ctx);
+  vm.runInContext(integration + controls + compiler, ctx);
+  return {ctx, $, run:js => vm.runInContext(js, ctx)};
+}
+
+for(const edge of [false, true]){
+  test(`${edge ? 'Edge' : 'Chrome'}: API absent, both download paths safe, deterministic fallback`, async () => {
+    const h = harness({edge});
+    assert.equal(await h.ctx.checkModel(), 'missing');
+    assert.equal(h.$('baixar').style.display, 'none');
+    assert.equal(h.$('baixar2').disabled, true);
+    await h.$('baixar').click();
+    await h.$('baixar2').click();
+    await assert.rejects(h.ctx.getSessao(), /Prompt API/);
+    const result = await h.ctx.compile('corre');
+    assert.equal(result.fonte, 'determinístico (sem IA)');
+    assert.equal(result.plano[0].verbo, 'correr');
+    await h.$('mdiag').click();
+    assert.match(h.$('mout').textContent, edge ? /Edge 159/ : /Chrome\/Chromium 159/);
+    assert.match(h.$('mout').textContent, /LanguageModel\s+: AUSENTE/);
+    await h.$('mbench').click();
+    assert.match(h.$('bench').textContent, /medição só funciona com o modelo pronto/);
+  });
+}
+
+test('present but unavailable, rejected and timed-out availability are distinct from API absence', async () => {
+  for(const [availability, expected] of [
+    [() => Promise.resolve('unavailable'), 'unavailable'],
+    [() => Promise.reject(new Error('NotSupportedError: test')), 'error'],
+    [() => new Promise(() => {}), 'error']
+  ]){
+    let created = 0;
+    const h = harness({fastTimeout:true, api:{availability, create(){ created++; }}});
+    assert.equal(await h.ctx.checkModel(), expected);
+    assert.equal(h.$('baixar2').disabled, true);
+    await h.$('baixar2').click();
+    await h.$('mdiag').click();
+    assert.equal(created, 0);
+    const fallback = await h.ctx.compile('corre');
+    assert.match(fallback.fonte, /determinístico/);
+    assert.equal(fallback.plano[0].verbo, 'correr');
+  }
+});
+
+test('insecure context and explicit permission policy never offer downloads', async () => {
+  let checked = 0;
+  const api = {availability(){ checked++; }, create(){ throw Error('must not create'); }};
+  for(const [options, expected] of [
+    [{secure:false}, 'insecure'],
+    [{policy:{features:() => ['language-model'], allowsFeature:() => false}}, 'blocked']
+  ]){
+    const h = harness({...options, api});
+    assert.equal(await h.ctx.checkModel(), expected);
+    assert.equal(h.$('baixar2').disabled, true);
+  }
+  assert.equal(checked, 0);
+});
+
+for(const [edge, progress] of [[false, {loaded:0.5}], [true, {loaded:50, total:100}]]){
+  test(`${edge ? 'Edge' : 'Chrome'}: downloadable model, passive diagnostics, correct progress and ready controls`, async () => {
+    let state = 'downloadable', created = 0, destroyed = 0;
+    const h = harness({edge, api:{
+      availability:async () => state,
+      create:async ({monitor}) => {
+        created++;
+        assert.equal(h.$('baixar').disabled, true);
+        assert.equal(h.$('baixar2').disabled, true);
+        monitor({addEventListener(name, listener){ assert.equal(name, 'downloadprogress'); listener(progress); }});
+        assert.equal(h.$('baixar2').textContent, 'baixando 50%');
+        state = 'available';
+        return {destroy(){ destroyed++; }};
+      }
+    }});
+    assert.equal(await h.ctx.checkModel(), 'downloadable');
+    assert.equal(h.$('baixar2').disabled, false);
+    await h.$('mdiag').click();
+    assert.equal(created, 0, 'Diagnosing must not create sessions or download');
+    await h.$(edge ? 'baixar2' : 'baixar').click();
+    assert.equal(created, 1);
+    assert.equal(destroyed, 1);
+    assert.equal(h.run('modelStatus'), 'available');
+    assert.equal(h.$('baixar2').disabled, true);
+    assert.equal(h.$('baixar2').textContent, 'Modelo pronto');
+  });
+}
+
+test('already-downloading model can be monitored and concurrent clicks do not create duplicate sessions', async () => {
+  let release, created = 0;
+  const h = harness({api:{
+    availability:async () => 'downloading',
+    create:() => { created++; return new Promise(resolve => { release = resolve; }); }
+  }});
+  await h.ctx.checkModel();
+  assert.equal(h.$('baixar2').textContent, 'Acompanhar download');
+  const first = h.$('baixar').click();
+  await h.$('baixar2').click();
+  assert.equal(created, 1);
+  release({destroy(){}});
+  await first;
+});
+
+test('download failure releases both controls and shows a readable error', async () => {
+  const h = harness({api:{availability:async () => 'downloadable', create:async () => { throw Error('NotAllowedError'); }}});
+  await h.ctx.checkModel();
+  await h.$('baixar2').click();
+  assert.equal(h.$('baixar').disabled, false);
+  assert.equal(h.$('baixar2').disabled, false);
+  assert.match(h.$('mout').textContent, /NotAllowedError/);
+  assert.match(h.$('mout').textContent, /continua disponível sem IA/);
+});

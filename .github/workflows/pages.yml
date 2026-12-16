@@ -56,6 +56,8 @@ jobs:
           assert parser.source, 'O jogo precisa conter JavaScript.'
           subprocess.run(['node', '--check'], input='\n'.join(parser.source), text=True, check=True)
           PY
+      - name: Verificar integração da Prompt API (simulada)
+        run: node --test tests/prompt-api.test.cjs
       - name: Preparar site estático
         run: |
           mkdir _site
