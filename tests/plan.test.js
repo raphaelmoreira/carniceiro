@@ -277,6 +277,17 @@ test('explicit targets repair only an unambiguous matching action',()=>{
   assert.deepEqual([incidental.ate_tipo,incidental.ate_quantidade],['passos',3]);
 });
 
+test('joined destinations do not overwrite a correct model destination',()=>{
+  for(const phrase of [
+    'Corra até a beirada e ande até a chegada',
+    'Corra até a beirada e ande'
+  ]){
+    const via=t.parsePlano('correr beirada\nandar chegada').map(t.daIA);
+    const p=t.reconciliarPlano(via,phrase,t.parse(phrase));
+    assert.deepEqual(p.map(a=>a.ate_alvo),['beirada','chegada']);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;

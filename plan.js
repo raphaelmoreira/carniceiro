@@ -262,7 +262,9 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
     else {
-      alvoExplicito = MANIFEST.find(n => new RegExp('\\bate (?:[ao]s? )?'+n+'\\b').test(cl));
+      const destinos = MANIFEST.flatMap(n =>
+        Array.from(cl.matchAll(new RegExp('\\bate (?:[ao]s? )?'+n+'\\b','g')),()=>n));
+      alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
       alvo = alvoExplicito || MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl)) || null;
       if(alvo) ate_tipo='alvo';
     }
@@ -277,13 +279,15 @@ function parse(frase){
                       : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
                       : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
                       : !IMPULSIVOS.has(v);
+    const alvoSeguro = alvoExplicito && RE_VERBO.filter(([,v])=>compat(v))
+      .flatMap(([re])=>Array.from(cl.matchAll(new RegExp(re.source,'g')))).length===1;
     let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
     achados.forEach((a, k) => {
       if(IMPULSIVOS.has(a.v))  plano.push(acao(a.v,intensidade,equilibrio));
       else if(k === iCond){
         const passo = acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo);
-        if(alvoExplicito && passo.ate_tipo==='alvo') alvosExplicitos.push(plano.length);
+        if(alvoSeguro && passo.ate_tipo==='alvo') alvosExplicitos.push(plano.length);
         plano.push(passo);
       }
       else if(a.v==='parar' || a.v==='agachar')
