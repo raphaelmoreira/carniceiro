@@ -130,7 +130,7 @@ const RE_VERBO = [
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
   [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
-  [/\b(and|caminh|levant|marcha|avanc)\w*/, 'andar'],
+  [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],

@@ -199,7 +199,7 @@ test('step counts stay attached across joined modifiers and intervening verbless
 });
 
 test('advance takes its own step count without replacing the run duration',()=>{
-  for(const verb of ['avance','avançar']){
+  for(const verb of ['avance','avança','avançar','avançando']){
     const phrase=`Corra por 1 segundo, ${verb}, só 8 passos`;
     const via=t.parsePlano('correr 1s\nandar 1s').map(t.daIA);
     for(const p of [t.casarContagens(via,phrase),t.compileDeterministic(phrase).plano]){
@@ -207,6 +207,13 @@ test('advance takes its own step count without replacing the run duration',()=>{
         ['correr','tempo',1],['andar','passos',8]
       ]);
     }
+  }
+});
+
+test('advanced posture does not add a walking action',()=>{
+  for(const phrase of ['Pule com o tronco avançado','Pule com a postura avançada']){
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>a.verbo),['pular']);
   }
 });
 
