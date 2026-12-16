@@ -136,7 +136,8 @@ const PADROES_VERBO = [
 const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
-const RE_VERBO_NEGADO = new RegExp(PREFIXO_NEGADO+'(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
+const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
+  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão

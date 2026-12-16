@@ -87,6 +87,13 @@ test('counts on negated actions do not overwrite the preceding action',()=>{
   assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(fields),[['andar','tempo',2]]);
 });
 
+test('sem parar does not suppress an explicit repetition count',()=>{
+  const phrase='Pule sem parar 3 vezes';
+  const via=t.parsePlano('pular').map(t.daIA);
+  assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),Array(3).fill('pular'));
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.verbo),Array(3).fill('pular'));
+});
+
 test('adjacent repeated jump orders retain each count and intensity',()=>{
   for(const second of ['forte','leve']){
     const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
