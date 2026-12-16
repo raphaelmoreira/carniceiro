@@ -226,7 +226,7 @@ async function compile(frase){
     if(via) return {plano:via, descartes,
       fonte:`${nomeModelo()} · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }
-  if(plano.length) return {plano:normalizePlan(casarContagens(plano,frase)), descartes,
+  if(plano.length) return {plano:normalizePlan(casarContagens(plano,frase,false)), descartes,
     fonte: modo === 'parser' ? 'determinístico (escolhido)'
          : ultimoErroModelo ? 'determinístico (IA falhou)'
          : 'determinístico (sem IA)'};

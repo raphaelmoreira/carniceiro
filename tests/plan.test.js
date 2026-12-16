@@ -63,3 +63,14 @@ test('a stop duration cannot replace the preceding run destination',()=>{
   assert.equal(p[1].ate_tipo,'tempo');
   assert.equal(p[1].ate_quantidade,2);
 });
+
+test('adjacent repeated jump orders retain each count and intensity',()=>{
+  for(const second of ['forte','leve']){
+    const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
+    const p=t.compileDeterministic(phrase).plano;
+    assert.equal(p.length,5);
+    assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco',...Array(3).fill(second==='forte'?'forte':'fraco')]);
+    const via=t.parsePlano('pular fraco\npular '+(second==='forte'?'forte':'fraco')).map(t.daIA);
+    assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
+  }
+});

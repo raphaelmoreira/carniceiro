@@ -366,7 +366,9 @@ function contagensDaFrase(f){
       for(const [re,v] of RE_VERBO)
         for(const match of prefix.matchAll(new RegExp(re.source,'g')))
           if(match.index>last){last=match.index;verbo=v;}
-      out.push({n,tipo,verbo});
+      const clause=prefix.slice(last);
+      const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
+      out.push({n,tipo,verbo,intensidade});
     }
   }
   return out;
@@ -383,7 +385,7 @@ function combina(a, c){
   return true;
 }
 
-function casarContagens(plano, frase){
+function casarContagens(plano, frase, collapseRepetitions=true){
   const nums = contagensDaFrase(frase);
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error("Contagens podem ter até 60 unidades");
   if(!nums.length) return plano;
@@ -394,8 +396,13 @@ function casarContagens(plano, frase){
 
     if(c.tipo.startsWith('rep:')){
       let fim = i;
-      while(fim + 1 < plano.length && plano[fim+1].verbo === a.verbo
+      while(collapseRepetitions && fim + 1 < plano.length && plano[fim+1].verbo === a.verbo
+            && plano[fim+1].intensidade===a.intensidade && plano[fim+1].equilibrio===a.equilibrio
             && (plano[fim+1].repetir || 1) === 1) fim++;
+      // Leave one emitted action for every later source order in this group.
+      const reserve=nums.slice(k+1).filter(next=>next.tipo.startsWith('rep:') &&
+        next.verbo===a.verbo && next.intensidade===a.intensidade).length;
+      fim=i+Math.min(c.n,Math.max(1,fim-i+1-reserve))-1;
       const emitidas = fim - i + 1;
       const alvo = Math.min(60, c.n);
       if(emitidas !== alvo) a.corrigida = `você disse ${c.n} ${a.verbo}s; a IA pôs ${emitidas}`;
@@ -456,7 +463,7 @@ function normalizePlan(input){
 function compileDeterministic(frase){
   if(typeof frase!=='string' || frase.length > MAX_INPUT) throw Error('A ordem pode ter até 1000 caracteres');
   const {plano,descartes}=parse(frase);
-  return {plano:normalizePlan(casarContagens(plano,frase)),descartes};
+  return {plano:normalizePlan(casarContagens(plano,frase,false)),descartes};
 }
 return {acao,parse,parsePlano,normalizePlan,compileDeterministic,casarContagens,expandirImpulsos,descAte,
   schemaFor,SYSTEM_BASE,daIA,norm};
