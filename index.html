@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Narre os movimentos do Carniceiro e ajude o boneco a vencer os desafios. Jogue com Gemini Nano no Chrome ou com o compilador determinístico.">
+<title>Carniceiro · Narre o movimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --paper:#E6E7E1;
+    --grid:#D3D6CC;
+    --rule:#2A2E28;
+    --ink:#141713;
+    --muted:#767B70;
+    --trace:#1F49C7;
+    --alert:#B5321F;
+    --panel:#EFF0EB;
+    --line:#C8CCC1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    font-size:14px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:20px 20px 48px}
+
+  header{
+    display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+    padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--rule);
+  }
+  h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  .model{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
+  .model b{font-weight:500;color:var(--ink)}
+  .motor{display:flex;gap:12px;margin-left:auto;font-size:12.5px;color:var(--muted)}
+  .motor label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  .motor input{accent-color:var(--trace);margin:0}
+  button.mini{font-size:11.5px;padding:3px 8px}
+  button#falar.ouvindo{background:var(--alert);color:var(--paper);border-color:var(--alert)}
+  .voz{margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted)}
+  .voz b{color:var(--ink);font-weight:500}
+  .conta{font-family:"IBM Plex Mono",monospace;font-size:11.5px;padding:2px 7px;
+    border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+  .conta.ok{border-color:var(--trace);color:var(--trace);font-weight:500}
+
+  .backdrop{position:fixed;inset:0;background:rgba(20,23,19,.45);z-index:40;
+    display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow:auto}
+  .backdrop.on{display:flex}
+  .modal{background:var(--paper);border:1px solid var(--rule);max-width:640px;width:100%;
+    padding:22px 24px 24px}
+  .modal h2{font-size:15px;font-weight:600;margin:0 0 4px}
+  .modal .lead{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .modal ol{margin:0;padding-left:20px}
+  .modal li{margin-bottom:12px;font-size:13.5px;line-height:1.5}
+  .modal code{font-family:"IBM Plex Mono",monospace;font-size:12px;
+    background:var(--panel);border:1px solid var(--line);padding:1px 5px;white-space:nowrap}
+  .modal .val{font-weight:600}
+  .modal .nota{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--muted);line-height:1.5}
+  .modal .fecha{display:flex;gap:8px;margin-top:18px;align-items:center}
+  .modal .estado{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted)}
+  .copiavel{cursor:pointer;border-bottom:1px dotted var(--muted)}
+  .build{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--paper);background:var(--rule);padding:1px 6px}
+
+  /* stage */
+  .stage{position:relative;border:1px solid var(--rule);background:#EDEEE8;overflow:hidden}
+  canvas{display:block;width:100%;height:auto}
+  .hud{
+    position:absolute;left:0;right:0;bottom:0;
+    display:flex;gap:18px;align-items:center;
+    padding:6px 10px;
+    font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);
+    background:rgba(237,238,232,.86);border-top:1px solid var(--line);
+  }
+  .hud b{font-weight:500;color:var(--ink)}
+  .hud .verdict{margin-left:auto;font-weight:600}
+  .verdict.win{color:var(--trace)}
+  .verdict.lose{color:var(--alert)}
+
+  /* columns */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+  @media(max-width:860px){.cols{grid-template-columns:1fr}}
+
+  label.field{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .palavras{float:right;font-family:"IBM Plex Mono",monospace;font-size:12px;
+    padding:1px 6px;border:1px solid var(--line);background:var(--panel)}
+  .palavras.apertado{color:var(--ink);border-color:var(--muted)}
+  .palavras.estourou{color:var(--alert);border-color:var(--alert);font-weight:600}
+  textarea.estourou{border-color:var(--alert)}
+  textarea{
+    width:100%;min-height:88px;resize:vertical;
+    font-family:"IBM Plex Sans",sans-serif;font-size:14px;line-height:1.45;
+    padding:10px 11px;color:var(--ink);
+    background:var(--panel);border:1px solid var(--line);border-radius:0;
+  }
+  textarea:focus,button:focus-visible,.preset:focus-visible{outline:2px solid var(--trace);outline-offset:1px}
+
+  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button{
+    font-family:inherit;font-size:13px;font-weight:500;
+    padding:8px 14px;border:1px solid var(--rule);background:var(--ink);color:var(--paper);
+    border-radius:0;cursor:pointer;
+  }
+  button.ghost{background:transparent;color:var(--ink)}
+  button:disabled{opacity:.35;cursor:default}
+
+  .presets{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+  .preset{
+    text-align:left;font-family:inherit;font-size:12.5px;line-height:1.4;
+    padding:7px 9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    cursor:pointer;
+  }
+  .preset span{display:block;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--muted);margin-bottom:2px}
+  .preset:hover{border-color:var(--rule)}
+
+  /* plan */
+  .planhead{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+  .planhead .src{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted)}
+  ol.plan{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  ol.plan li{
+    display:grid;grid-template-columns:20px 1fr auto;gap:10px;align-items:baseline;
+    padding:7px 0 7px 2px;border-bottom:1px solid var(--line);
+    font-family:"IBM Plex Mono",monospace;font-size:12px;
+    color:var(--muted);
+  }
+  ol.plan li .n{color:var(--muted)}
+  ol.plan li .body{color:var(--ink);word-break:break-word}
+  ol.plan li .st{font-size:11px}
+  ol.plan li.active{background:var(--panel);color:var(--ink);box-shadow:inset 2px 0 0 var(--trace)}
+  ol.plan li.done{opacity:.5}
+  ol.plan li.timeout .st{color:var(--alert);font-weight:600}
+  ol.plan li.forced{color:var(--alert)}
+  .dim{color:var(--muted)}
+
+  .erro{margin-top:12px;font-size:12.5px;color:var(--alert);line-height:1.45}
+  .erro code{font-family:"IBM Plex Mono",monospace;font-size:11.5px;
+    background:var(--panel);border:1px solid var(--line);padding:1px 4px}
+  .discard{margin-top:12px;font-size:12.5px;color:var(--muted)}
+  .discard code{font-family:"IBM Plex Mono",monospace;font-size:11.5px;background:var(--panel);padding:1px 4px}
+  .empty{padding:14px 0;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+  .note{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;max-width:62ch}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Carniceiro</h1>
+    <div class="sub">Narre o movimento, veja o plano compilado e o boneco tentar cumprir.</div>
+    <div class="motor">
+      <label><input type="radio" name="motor" value="auto" checked> IA (Gemini Nano)</label>
+      <label><input type="radio" name="motor" value="parser"> determinístico</label>
+      <label style="margin-left:6px"><input type="checkbox" id="usarSchema"> forçar schema</label>
+    </div>
+    <div class="model" id="model">verificando modelo local…</div>
+    <span id="sessao" class="conta">sessão fria</span>
+    <button id="baixar" class="ghost mini" style="display:none">Baixar modelo</button>
+
+    <select id="fase" style="font-family:inherit;font-size:12.5px;padding:2px 6px;
+            background:var(--panel);border:1px solid var(--line)"></select>
+    <button id="ajuda" class="ghost mini">Como ligar</button>
+    <div class="build">build 80</div>
+  </header>
+
+  <div class="backdrop" id="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtit">
+      <h2 id="mtit">Ligar o Gemini Nano</h2>
+      <p class="lead">O modelo roda dentro do Chrome, sem servidor e sem chave. Pesa cerca de
+        4&nbsp;GB, e o Chrome o remove se o espaço livre do disco cair abaixo de 10&nbsp;GB.</p>
+
+      <div class="nota" style="margin-top:0;padding-top:0;border:0;margin-bottom:14px">
+        <b>Comece pelo diagnóstico.</b> O que é necessário mudou entre versões do Chrome: a API
+        foi para o canal estável no Chrome 148, e alguns flags deixaram de existir. O botão abaixo
+        diz o que a <i>sua</i> versão tem.
+      </div>
+      <div style="margin-bottom:16px">
+        <button id="mdiag">Diagnosticar</button>
+        <button id="baixar2" class="ghost">Baixar modelo</button>
+        <pre id="mout" style="margin:10px 0 0;padding:10px;background:var(--panel);
+          border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+          line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
+      </div>
+
+      <h2 style="font-size:13.5px;margin-top:18px">Se o diagnóstico disser que falta habilitar</h2>
+      <ol>
+        <li>Abra <code class="copiavel" data-copy="chrome://flags/#prompt-api-for-gemini-nano">chrome://flags/#prompt-api-for-gemini-nano</code>
+            e ponha em <span class="val">Enabled</span>, ou <span class="val">Enabled multilingual</span>
+            se pretende usar outros idiomas.</li>
+        <li>Abra <code class="copiavel" data-copy="chrome://flags/#optimization-guide-on-device-model">chrome://flags/#optimization-guide-on-device-model</code>
+            e ponha em <span class="val">Enabled</span>.
+            <br><span style="color:var(--muted)">Este flag <b>pode não existir</b> na sua versão.
+            Se não aparecer na busca, siga sem ele — ou não é mais necessário, ou o seu Chrome é
+            Stable e ele só existia em Dev e Canary.</span></li>
+        <li>Relance pelo botão no rodapé da página de flags.</li>
+        <li>Volte aqui, <span class="val">Diagnosticar</span> de novo, e depois
+            <span class="val">Baixar modelo</span>.</li>
+      </ol>
+
+      <div class="nota">
+        <b>Se nada disso resolver:</b> confira a versão em
+        <code class="copiavel" data-copy="chrome://version">chrome://version</code> — a doc da
+        Google diz que flag ausente costuma ser versão desatualizada. E veja se há erro em
+        <code class="copiavel" data-copy="chrome://on-device-internals">chrome://on-device-internals</code>,
+        aba <b>Model Status</b>. A versão do modelo (<code>gemini-nano-v3</code> e adiante)
+        aparece em <code class="copiavel" data-copy="chrome://version">chrome://version</code>,
+        no campo <b>model_version</b>. O modelo também exige GPU suportada e RAM suficiente; sem isso a
+        API responde <code>unavailable</code> mesmo com tudo ligado.
+        <br><br>
+        Esta bancada pode estar num iframe de outra origem, onde o Chrome bloqueia a API. O
+        diagnóstico detecta isso. Nesse caso, baixe o HTML e sirva por um servidor local —
+        <code>file://</code> direto também pode falhar.
+      </div>
+      <div class="fecha">
+        <button id="mfechar">Fechar</button>
+        <button id="mrever" class="ghost">Verificar de novo</button>
+        <span class="estado" id="mestado"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="1800" height="680"></canvas>
+    <div class="hud">
+      <div>passos <b id="hPassos">0</b></div>
+      <div>braçadas <b id="hBracadas">0</b></div>
+      <div>ação <b id="hAcao">—</b></div>
+      <div>t <b id="hT">0.0</b>s</div>
+      <div class="verdict" id="hVerdict"></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <section>
+      <label class="field" for="frase">Instrução do jogador
+        <span id="contaPal" class="palavras">—</span></label>
+      <textarea id="frase" spellcheck="false">Corre e na oitava passada pula alto. depois corre até a chegada</textarea>
+      <div class="voz" id="voz"></div>
+      <div class="row">
+        <button id="run">Executar</button>
+        <button id="falar" class="ghost">Falar</button>
+        <button id="reset" class="ghost">Reiniciar fase</button>
+        <button id="cancelar" class="ghost" style="display:none">Cancelar IA</button>
+        <button id="diag" class="ghost">Copiar diagnóstico</button>
+        <button id="mbench" class="ghost">Medir latência</button>
+      </div>
+      <div class="presets">
+        <button class="preset" data-t="Sai correndo e na quarta passada pula alto e dá uma cambalhota"><span>T1 · contagem de passada + impulso · 12 palavras</span>Sai correndo e na quarta passada pula alto e dá uma cambalhota</button>
+        <button class="preset" data-t="corra muito rápido porque tem uma bola de pedra atrás"><span>T2 · ruído puro, sem condição · 10 palavras</span>corra muito rápido porque tem uma bola de pedra atrás</button>
+        <button class="preset" data-t="anda devagarinho até a beirada, aí para. depois pula com força"><span>T3 · alvo + parada + impulso · 11 palavras</span>anda devagarinho até a beirada, aí para. depois pula com força</button>
+        <button class="preset" data-t="vai andando e parando a cada 2 segundos. depois corre até a chegada"><span>T4 · ritmo desenrolado · 13 palavras</span>vai andando e parando a cada 2 segundos. depois corre até a chegada</button>
+        <button class="preset" data-t="vai se arrastando 5 braçadas, levanta e corre até a chegada"><span>T5 · braçadas + troca de postura · 11 palavras</span>vai se arrastando 5 braçadas, levanta e corre até a chegada</button>
+        <button class="preset" data-t="Corre e na oitava passada pula alto. depois corre até a chegada"><span>T6 · VENCE o piloto · 12 palavras</span>Corre e na oitava passada pula alto. depois corre até a chegada</button>
+        <button class="preset" data-t="Corre 8 passos, pula com força e corre até a chegada"><span>T7 · VENCE com contagem direta · 11 palavras</span>Corre 8 passos, pula com força e corre até a chegada</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="planhead">
+        <strong style="font-size:13px;font-weight:600">Plano compilado</strong>
+        <div class="src" id="src">—</div>
+      </div>
+      <ol class="plan" id="plan"><li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li></ol>
+      <div class="erro" id="erro"></div>
+      <pre id="bench" style="margin:12px 0 0;padding:10px;background:var(--panel);
+        border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+        line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
+      <div class="discard" id="discard"></div>
+    </section>
+  </div>
+
+  <p class="note">A fase declara o manifesto <code style="font-family:'IBM Plex Mono',monospace">["beirada","chegada"]</code> e o schema JSON é montado em runtime com esse enum. O compilador tenta o parser determinístico primeiro; o modelo local só entra no que sobrar. Cláusulas de propósito são descartadas e listadas acima.</p>
+</div>
+
+<script>
+/* ============================================================
+   0. FASE
+   ============================================================ */
+const W = 1800, H = 680, S = 2;           // S = escala de render
+const GROUND = 500;
+// Fases. Cada uma traz seus obstáculos, seus alvos nomeados e sua folga.
+const FASES = [
+  {
+    nome: 'Piloto · 1 vão',
+    folga: 6,
+    obstaculos: [{tipo:'vao', x0:900, x1:1060, fundo:GROUND+150, espinhos:true}],
+    zones: { beirada:{x0:800,x1:900}, chegada:{x0:1580,x1:1700,aberta:true} }
+  },
+  {
+    nome: 'Vão + bloco',
+    folga: 6,
+    obstaculos: [{tipo:'vao',  x0:700,  x1:820,  fundo:GROUND+150, espinhos:true},
+                 // bloco a meia altura: sólido de GROUND-vao para cima.
+                 // Correndo ele bate; só passa rastejando.
+                 {tipo:'teto', x0:1150, x1:1350, vao:22}],
+    zones: { bloco:{x0:1060,x1:1150}, chegada:{x0:1580,x1:1700,aberta:true} }
+  },
+  {
+    nome: 'Dois vãos',
+    folga: 6,
+    obstaculos: [{tipo:'vao', x0:620, x1:740,  fundo:GROUND+150, espinhos:true},
+                 {tipo:'vao', x0:1150,x1:1280, fundo:GROUND+150, espinhos:true}],
+    zones: { chegada:{x0:1580,x1:1700,aberta:true} }
+  },
+];
+
+// Orçamento de palavras. Absoluto não significa nada: 15 é folgado numa fase de
+// um vão e apertado numa de três. O piso vem da própria fase — cada obstáculo
+// custa ~4 palavras (verbo + condição) e a corrida final custa ~4. A FOLGA de
+// cada fase é o dial de dificuldade, e é só ela que se ajusta.
+function orcamentoDaFase(){
+  const n = OBSTACULOS.length;   // todo obstáculo custa palavra, não só os vãos
+  return 4 + 4*n + (FASES[faseAtual].folga ?? 5);
+}
+
+let faseAtual = 0;
+let OBSTACULOS = FASES[0].obstaculos;
+let ORCAMENTO  = 0;   // recalculado em carregarFase()
+
+let ZONES = FASES[0].zones;
+let MANIFEST = Object.keys(ZONES);
+
+const START_X = 150;
+
+/* ============================================================
+   1. VOCABULÁRIO
+   ============================================================ */
+const VERBOS      = ['correr','andar','parar','agachar','rastejar','pular','cambalhota'];
+const IMPULSIVOS  = new Set(['pular','cambalhota']);
+const INTENS      = ['fraco','normal','forte','maximo'];
+const EQUIL       = ['descuidado','normal','firme'];
+const ATE         = ['passos','bracadas','tempo','alvo','sempre','imediato'];
+
+// acoplamento: teto de equilíbrio por intensidade
+const TETO = {fraco:'firme', normal:'firme', forte:'normal', maximo:'descuidado'};
+function aplicarTeto(intensidade, equilibrio){
+  const teto = TETO[intensidade] || 'firme';
+  return EQUIL.indexOf(equilibrio) > EQUIL.indexOf(teto) ? teto : equilibrio;
+}
+
+const MULT_INT   = {fraco:.55, normal:.85, forte:1.15, maximo:1.6};
+const GANHO_EQ   = {descuidado:.028, normal:.095, firme:.205};
+const IMPULSO_V  = {fraco:8.7, normal:12.0, forte:14.8, maximo:17.6};
+const TIMEOUT    = 8.0;
+
+// Ação contínua sem condição, e que NÃO é a última: o jogador escreveu uma
+// sequência ("corre, pula e corre"), não uma ordem infinita. Ela ganha um valor
+// padrão curto e passa adiante. Só a última ação herda "sempre" de verdade.
+// Toda ação tem que aparecer na tela. Sem piso de duração, uma condição já
+// verdadeira no primeiro frame fecha a ação instantaneamente e ela encavala na
+// seguinte — o jogador vê menos ações do que escreveu.
+const DURACAO_MINIMA = 0.22;      // contínuas
+const DURACAO_MINIMA_IMPULSO = 0.28;
+
+const PADRAO_CICLOS = 3;      // passadas ou braçadas quando não foi dito
+const PADRAO_VAGO_ALEATORIO = false;   // true = o boneco chuta entre 2 e 6
+const VEL_ESPERADA = {correr:220, andar:85, rastejar:45, parar:1, agachar:1};
+
+/* ============================================================
+   2. SCHEMA POR FASE
+   ============================================================ */
+function schemaFor(manifest){
+  // SEM tipos-união. `number|null` e `string|null` com null no enum forçam
+  // backtracking na decodificação restrita e foi o que levou 206s no Nano.
+  // Sentinelas no lugar: 0 para quantidade inexistente, "nenhum" para alvo.
+  return {
+    type:'array', minItems:1, maxItems:12,
+    items:{
+      type:'object',
+      properties:{
+        verbo:         {type:'string', enum:VERBOS},
+        intensidade:   {type:'string', enum:INTENS},
+        equilibrio:    {type:'string', enum:EQUIL},
+        ate_tipo:      {type:'string', enum:ATE},
+        ate_quantidade:{type:'integer', minimum:0, maximum:60},
+        ate_alvo:      {type:'string', enum:[...manifest, 'nenhum']}
+      },
+      required:['verbo','intensidade','equilibrio','ate_tipo','ate_quantidade','ate_alvo'],
+      additionalProperties:false
+    }
+  };
+}
+
+// traduz as sentinelas de volta
+function daIA(a){
+  const q = (a.ate_quantidade === 0 || a.ate_quantidade == null) ? null : a.ate_quantidade;
+  const alvo = (!a.ate_alvo || a.ate_alvo === 'nenhum') ? null : a.ate_alvo;
+  return acao(a.verbo, a.intensidade, a.equilibrio, a.ate_tipo, q, alvo);
+}
+
+const SYSTEM_BASE = `Traduza a ordem do jogador em ações de um boneco de palito.
+Responda UMA LINHA por ação, o mais curto possível, nada mais.
+
+Linha: verbo [intensidade] [condição]
+
+verbo: correr andar parar agachar rastejar pular cambalhota
+intensidade: omita se for normal. Senão: fraco, forte, maximo
+condição: Np (N passos) | Nb (N braçadas) | Ns (N segundos) | ALVOS | vazio
+          Use o nome do alvo exatamente como está acima, sem mais nada.
+pular e cambalhota nunca levam condição.
+
+Traduza, não resolva. Ignore justificativas ("pra não cair no espinho").
+NUNCA invente nada. Sem número dito, a ação não leva contagem. Sem intensidade
+dita, a intensidade é normal e você a omite. Copiar valor de exemplo é erro grave.
+Repetição vale para QUALQUER verbo, contínuo ou não: se o jogador escreveu o
+verbo N vezes, saem N linhas. "corre, corre" são duas linhas de correr, não uma.
+Nunca funda linhas repetidas achando que é ênfase.
+Só não repita para expressar contagem: "corre 8 passos" é UMA linha com
+condição, não oito linhas.
+Só existem esses 7 verbos: pedido fora deles vira o mais próximo.
+Nunca recuse, nunca responda vazio.
+
+Exemplos (os números aqui são destes exemplos, não do jogador):
+
+"anda até a ponta, espera três segundos e salta com tudo"
+andar ALVO1
+parar 3s
+pular maximo
+
+"se arrasta onze braçadas e levanta devagar"
+rastejar 11b
+andar fraco
+
+"dá um mortal carpado triplo"
+pular forte
+cambalhota forte
+cambalhota forte
+
+"vai andando sem pressa"
+andar fraco
+
+"pula, pula, pula"
+pular
+pular
+pular
+
+"corre, corre, pula"
+correr
+correr
+pular`;
+
+/* ============================================================
+   3. COMPILADOR — parser determinístico
+   ============================================================ */
+const ORDINAIS = {primeira:1,primeiro:1,segunda:2,segundo:2,terceira:3,terceiro:3,
+  quarta:4,quarto:4,quinta:5,quinto:5,sexta:6,sexto:6,setima:7,'sétima':7,oitava:8};
+const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:6,sete:7,oito:8};
+
+const norm = s => s.toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/\s+/g,' ').trim();
+
+const RE_VERBO = [
+  [/\b(cambalhot|mortal|rolament|estrel|pirueta|giro)\w*/, 'cambalhota'],
+  [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
+  [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
+  [/\b(agach|abaix|encolh)\w*/, 'agachar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\b(corr|correndo)/, 'correr'],
+  [/\b(and|caminh|levant|marcha)\w*/, 'andar'],
+];
+const RE_INT = [
+  [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
+  [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
+  [/devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
+];
+const RE_EQ = [
+  [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
+  [/sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
+];
+// cláusulas de propósito — descartadas, mas doam contagens explícitas
+// "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
+// de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
+const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
+
+function splitClauses(t){
+  return t.split(/[,.;]+|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
+          .map(s=>s.trim()).filter(Boolean);
+}
+
+function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre', ate_quantidade=null, ate_alvo=null){
+  let corrigida = null;   // guarda o motivo, não só o fato
+  // Sem responseConstraint nada garante o enum: a IA já inventou "alucinada".
+  // Coage e marca, em vez de cair em default silencioso.
+  if(!VERBOS.includes(verbo)){ corrigida = `verbo "${verbo}" não existe → correr`; verbo='correr'; }
+  if(!INTENS.includes(intensidade)){ corrigida = `intensidade "${intensidade}" não existe → normal`; intensidade='normal'; }
+  if(!EQUIL.includes(equilibrio)){ corrigida = `equilíbrio "${equilibrio}" não existe → normal`; equilibrio='normal'; }
+  if(!ATE.includes(ate_tipo)){ corrigida = `ate_tipo "${ate_tipo}" não existe → sempre`; ate_tipo='sempre'; }
+  if(ate_alvo && !MANIFEST.includes(ate_alvo)){ corrigida = `alvo "${ate_alvo}" não existe nesta fase`; ate_alvo=null; }
+  let repetir = 1;
+  if(IMPULSIVOS.has(verbo)){
+    // "pula 2 vezes" é contagem de REPETIÇÃO, não condição de término
+    if(ate_quantidade > 1) repetir = Math.min(10, Math.round(ate_quantidade));
+    ate_tipo='imediato'; ate_quantidade=null; ate_alvo=null;
+  }
+  // parado ele nunca dá passo nem braçada: essas condições nunca fechariam
+  // condição de contagem ou tempo sem quantidade não significa nada e fecharia
+  // na primeira ocorrência. A IA erra isso: vira 'sempre' e fica marcado no painel.
+  if(['passos','bracadas','tempo'].includes(ate_tipo) && !(ate_quantidade > 0)){
+    corrigida = `${ate_tipo} sem quantidade → sempre`;
+    ate_tipo = 'sempre'; ate_quantidade = null;
+  }
+  if(ate_tipo === 'alvo' && !ate_alvo){ corrigida = 'alvo sem destino → sempre'; ate_tipo = 'sempre'; }
+  // rede de seguranca: condicao de ciclo tem que casar com o verbo
+  if(ate_tipo==='passos' && verbo==='rastejar'){ corrigida = 'passos em rastejar → braçadas'; ate_tipo='bracadas'; }
+  if(ate_tipo==='bracadas' && (verbo==='correr'||verbo==='andar')){ corrigida = 'braçadas em ' + verbo + ' → passos'; ate_tipo='passos'; }
+  if(verbo==='parar' || verbo==='agachar'){
+    // parado ele não dá passo, não dá braçada e não chega a alvo nenhum:
+    // qualquer uma dessas condições só fecharia por prazo. Vira pausa curta.
+    if(ate_tipo==='passos' || ate_tipo==='bracadas' || ate_tipo==='alvo' || ate_tipo==='sempre'){
+      corrigida = `${ate_tipo} em ${verbo} é impossível → pausa de 1,5s`;
+      ate_tipo='tempo'; ate_quantidade = 1.5; ate_alvo=null;
+    }
+  }
+  return {verbo, intensidade, equilibrio:aplicarTeto(intensidade,equilibrio),
+          ate_tipo, ate_quantidade, ate_alvo, corrigida, repetir};
+}
+
+function parse(frase){
+  const raw = norm(frase);
+  const descartes = [];
+  const contagens = [];
+
+  // extrai e remove propósitos, guardando as contagens explícitas de dentro
+  const limpo = raw.replace(RE_PROPOSITO, m => {
+    descartes.push(m.trim());
+    const n = m.match(/\b(\d+)\b/);
+    if(n) contagens.push(+n[1]);
+    const p = m.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+')\\b'));
+    if(p) contagens.push(NUMPAL[p[1]]);
+    return ' ';
+  });
+
+  const plano = [];
+  for(const cl of splitClauses(limpo)){
+    // intensidade / equilíbrio da cláusula
+    let intensidade='normal', equilibrio='normal';
+    for(const [re,v] of RE_INT) if(re.test(cl)){ intensidade=v; break; }
+    for(const [re,v] of RE_EQ)  if(re.test(cl)){ equilibrio=v;  break; }
+
+    // ritmo: "a cada N segundos" com dois verbos → desenrola
+    const ritmo = cl.match(/a cada (\d+) segundos?/);
+    if(ritmo){
+      const per = +ritmo[1];
+      const vs = [];
+      for(const [re,v] of RE_VERBO) if(re.test(cl) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
+      const par = vs.length>=2 ? vs.slice(0,2).reverse() : [vs[0]||'andar','parar'];
+      const vezes = contagens.length ? contagens.shift() : 4;
+      for(let i=0;i<vezes;i++)
+        for(const v of par) plano.push(acao(v,intensidade,equilibrio,'tempo',per));
+      continue;
+    }
+
+    // verbos presentes na cláusula, em ordem de aparição
+    const achados = [];
+    for(const [re,v] of RE_VERBO){
+      const m = cl.match(re);
+      if(m) achados.push({v, i:m.index});
+    }
+    if(!achados.length) continue;
+    achados.sort((a,b)=>a.i-b.i);
+
+    // condição de término da cláusula (aplica ao último verbo contínuo)
+    let ate_tipo='sempre', qtd=null, alvo=null;
+    let m;
+    if((m = cl.match(/\bn[ao] (\w+) (?:passada|passo)\b/)) && ORDINAIS[m[1]]!=null){ ate_tipo='passos'; qtd=ORDINAIS[m[1]]; }
+    else if((m = cl.match(/(\d+) (?:passadas?|passos?)\b/)))       { ate_tipo='passos'; qtd=+m[1]; }
+    else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?)\\b')))) { ate_tipo='passos'; qtd=NUMPAL[m[1]]; }
+    else if((m = cl.match(/(\d+) bracadas?/)))                      { ate_tipo='bracadas'; qtd=+m[1]; }
+    else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
+    else if((m = cl.match(/(?:em|por|durante) (\d+) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
+    else {
+      const z = MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl));
+      if(z && /\bate\b|\bchegar\b/.test(cl)){ ate_tipo='alvo'; alvo=z; }
+      else if(z){ ate_tipo='alvo'; alvo=z; }
+    }
+
+    // A condição da oração vai no ÚLTIMO verbo NÃO impulsivo. Antes ela ia no
+    // último verbo qualquer: se a frase terminava em "pula", a condição sumia e
+    // o verbo anterior caía num fallback de passos — e `parar` com `passos:N`
+    // é deadlock garantido, porque parado ele nunca dá passo.
+    // A condição vai para o verbo COMPATÍVEL com ela: `bracadas` só fecha
+    // rastejando, `passos` só correndo ou andando. No verbo errado, deadlock.
+    const compat = v => ate_tipo==='bracadas' ? v==='rastejar'
+                      : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
+                      : !IMPULSIVOS.has(v);
+    let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
+    if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
+    achados.forEach((a, k) => {
+      if(IMPULSIVOS.has(a.v))  plano.push(acao(a.v,intensidade,equilibrio));
+      else if(k === iCond)     plano.push(acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo));
+      else if(a.v==='parar' || a.v==='agachar')
+                               plano.push(acao(a.v,intensidade,equilibrio,'tempo',1));
+      else                     plano.push(acao(a.v,intensidade,equilibrio,'passos',
+                                                ate_tipo==='passos'?qtd:2));
+    });
+  }
+  return {plano, descartes};
+}
+
+/* ============================================================
+   4. COMPILADOR — modelo local (Prompt API)
+   ============================================================ */
+let modelStatus = 'unavailable';
+function pintaModelo(){
+  const el = $('model'), bt = $('baixar');
+  const rot = {available:'pronto', downloadable:'não baixado', downloading:'baixando…',
+               unavailable:'indisponível'}[modelStatus] || modelStatus;
+  el.innerHTML = `modelo local <b>${rot}</b>`;
+  bt.style.display = (modelStatus === 'downloadable') ? '' : 'none';
+}
+async function checkModel(){
+  try{
+    if(!('LanguageModel' in self)){ modelStatus = 'unavailable'; pintaModelo(); return; }
+    modelStatus = await LanguageModel.availability();
+  }catch(e){ modelStatus = 'unavailable'; }
+  pintaModelo();
+}
+// o download só dispara num create() com ativação do usuário — daí o botão
+async function baixarModelo(){
+  const bt = $('baixar');
+  bt.disabled = true; bt.textContent = 'baixando…';
+  try{
+    const s = await LanguageModel.create({
+      monitor(m){ m.addEventListener('downloadprogress', e => {
+        bt.textContent = `baixando ${Math.round((e.loaded||0)*100)}%`;
+      }); }
+    });
+    s.destroy && s.destroy();
+  }catch(e){ console.warn('download falhou:', e); }
+  bt.disabled = false; bt.textContent = 'Baixar modelo';
+  await checkModel();
+}
+
+// A sessão é reaproveitada. Criar uma por chamada recarrega o modelo na memória
+// e era o custo dominante da latência.
+let sessao = null, aquecendo = null;
+// Prefill do prompt de sistema custa 5s e vale uma vez por sessão. Disparar na
+// carga da fase faz o jogador nunca pagar isso: a 1a frase cai de 13,8s p/ ~5,3s.
+function pintaSessao(){
+  const el = $('sessao');
+  if(!el) return;
+  const t = sessao ? 'sessão quente' : aquecendo ? 'aquecendo…' : 'sessão fria';
+  el.textContent = t;
+  el.className = 'conta' + (sessao ? ' ok' : '');
+}
+function preAquecer(){
+  if(sessao || aquecendo) return aquecendo;
+  aquecendo = getSessao()
+    .catch(() => { sessao = null; })
+    .finally(() => { aquecendo = null; pintaSessao(); });
+  pintaSessao();
+  return aquecendo;
+}
+async function getSessao(){
+  if(sessao) return sessao;
+  sessao = await LanguageModel.create({initialPrompts:[{role:'system', content:SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0])}]});
+  pintaSessao();
+  return sessao;
+}
+
+let cancelarIA = null;
+
+// Mesma frase, plano igual: a 2a vez sai instantânea e sem custo. Cobre o
+// jogador repetindo tentativa e as fases com cronômetro.
+const cachePlano = new Map();
+const chaveCache = f => norm(f);
+
+async function compileWithModel(frase){
+  const ch = chaveCache(frase);
+  if(cachePlano.has(ch)){
+    ultimaLatencia = 0;
+    return cachePlano.get(ch).map(a => acao(a.verbo, a.intensidade, a.equilibrio,
+                                            a.ate_tipo, a.ate_quantidade, a.ate_alvo));
+  }
+  const r = await compileWithModelReal(frase);
+  if(r) cachePlano.set(ch, r.map(a => ({...a})));
+  return r;
+}
+
+async function compileWithModelReal(frase){
+  if(!('LanguageModel' in self)) return null;
+  const t0 = performance.now();
+  const comSchema = $('usarSchema').checked;
+  try{
+    if(await LanguageModel.availability() !== 'available') return null;
+    const ses = await getSessao();
+
+    const ctrl = new AbortController();
+    cancelarIA = () => ctrl.abort(new Error('cancelado por você'));
+    const opts = comSchema
+      ? {responseConstraint: schemaFor(MANIFEST), signal: ctrl.signal}
+      : {signal: ctrl.signal};
+
+    let out = await ses.prompt(frase, opts);
+    let arr = parsePlano(out);
+    if(!arr){
+      out = await ses.prompt(
+        'Responda só as linhas, uma por ação, formato "verbo [intensidade] [condição]". Frase: ' + frase,
+        opts);
+      arr = parsePlano(out);
+    }
+    cancelarIA = null;
+    ultimaLatencia = Math.round(performance.now() - t0);
+    latencias.push(ultimaLatencia);
+    try{ ultimoContexto = {usado: ses.contextUsage, total: ses.contextWindow}; }catch(e){}
+    if(!arr || !arr.length){ ultimoErroModelo = 'resposta não era JSON válido'; return null; }
+    return arr.map(daIA);
+  }catch(e){
+    cancelarIA = null;
+    ultimaLatencia = Math.round(performance.now() - t0);
+    try{ sessao && sessao.destroy && sessao.destroy(); }catch(_){}
+    sessao = null;
+    pintaSessao();
+    ultimoErroModelo = String(e && e.message || e).slice(0,160);
+    return null;
+  }
+}
+
+function parsePlano(txt){
+  if(!txt) return null;
+  const t = String(txt).replace(/```\w*/g, '').trim();
+  const out = [];
+
+  for(let linha of t.split('\n')){
+    linha = linha.replace(/^[-*\d.)\s]+/, '').trim().toLowerCase();
+    if(!linha) continue;
+
+    if(linha.includes('|')){
+      const p = linha.split('|').map(x => x.trim());
+      if(p.length >= 4 && VERBOS.includes(p[0])){
+        const q = parseFloat(p[4]);
+        out.push({verbo:p[0], intensidade:p[1], equilibrio:p[2], ate_tipo:p[3],
+                  ate_quantidade: isNaN(q) ? 0 : q,
+                  ate_alvo: (!p[5] || p[5] === '-') ? 'nenhum' : p[5]});
+      }
+      continue;
+    }
+
+    const toks = linha.split(/[\s,;]+/).filter(Boolean);
+    const verbo = VERBOS.find(v => toks[0] === v || toks[0].startsWith(v.slice(0,5)));
+    if(!verbo) continue;
+
+    const a = {verbo, intensidade:'normal', equilibrio:'normal',
+               ate_tipo:'sempre', ate_quantidade:0, ate_alvo:'nenhum'};
+    for(const tk of toks.slice(1)){
+      if(INTENS.includes(tk)){ a.intensidade = tk; continue; }
+      if(EQUIL.includes(tk)){ a.equilibrio = tk; continue; }
+      const m = tk.match(/^(\d+(?:\.\d+)?)\s*([pbs])$/);
+      if(m){ a.ate_tipo = ABREV[m[2]]; a.ate_quantidade = parseFloat(m[1]); continue; }
+      if(MANIFEST.includes(tk)){ a.ate_tipo = 'alvo'; a.ate_alvo = tk; continue; }
+    }
+    out.push(a);
+  }
+  return out.length ? out : null;
+}
+
+// "pula 3" vira três ações de pular: o executor só sabe executar uma por vez.
+function expandirImpulsos(plano){
+  const out = [];
+  for(const a of plano){
+    const n = a.repetir || 1;
+    for(let k=0;k<n;k++){
+      const c = {...a, repetir:1};
+      if(n > 1) c.preenchido = `repetição ${k+1} de ${n}`;
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+// A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
+// um alvo no lugar. Regex é confiável justamente nisso. Então os números vêm do
+// texto cru e sobrescrevem o que o modelo disse, na ordem em que aparecem.
+const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
+                oito:8,nove:9,dez:10};
+const RE_CONTAGEM = new RegExp(
+  '(\\d+|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
+  '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
+  'gi');
+
+function contagensDaFrase(f){
+  const out = [];
+  for(const m of norm(f).matchAll(RE_CONTAGEM)){
+    const n = /^\d+$/.test(m[1]) ? +m[1] : NUMEXT[m[1]];
+    const u = m[2];
+    let tipo;
+    if(/^passo|^passada/.test(u))            tipo = 'passos';
+    else if(/^brac/.test(u))                 tipo = 'bracadas';
+    else if(/^segundo/.test(u))              tipo = 'tempo';
+    else if(/^cambalhota|^pirueta|^mortal/.test(u)) tipo = 'rep:cambalhota';
+    else if(/^pulo|^salto/.test(u))          tipo = 'rep:pular';
+    else                                     tipo = 'rep:*';
+    if(n > 0) out.push({n, tipo});
+  }
+  return out;
+}
+
+function combina(a, c){
+  if(c.tipo.startsWith('rep:')){
+    if(!IMPULSIVOS.has(a.verbo)) return false;
+    return c.tipo === 'rep:*' || c.tipo === 'rep:' + a.verbo;
+  }
+  if(IMPULSIVOS.has(a.verbo)) return false;
+  if(a.verbo === 'parar' || a.verbo === 'agachar') return c.tipo === 'tempo';
+  return true;
+}
+
+function casarContagens(plano, frase){
+  const nums = contagensDaFrase(frase);
+  if(!nums.length) return plano;
+  let k = 0;
+  for(let i = 0; i < plano.length && k < nums.length; i++){
+    const a = plano[i], c = nums[k];
+    if(!combina(a, c)) continue;
+
+    if(c.tipo.startsWith('rep:')){
+      let fim = i;
+      while(fim + 1 < plano.length && plano[fim+1].verbo === a.verbo
+            && (plano[fim+1].repetir || 1) === 1) fim++;
+      const emitidas = fim - i + 1;
+      const alvo = Math.min(10, c.n);
+      if(emitidas !== alvo) a.corrigida = `você disse ${c.n} ${a.verbo}s; a IA pôs ${emitidas}`;
+      a.repetir = alvo;
+      if(emitidas > 1) plano.splice(i + 1, emitidas - 1);
+    }else{
+      const tipo = a.verbo === 'rastejar' && c.tipo === 'passos' ? 'bracadas'
+                 : (a.verbo === 'correr' || a.verbo === 'andar') && c.tipo === 'bracadas' ? 'passos'
+                 : c.tipo;
+      if(!(a.ate_tipo === tipo && a.ate_quantidade === c.n)){
+        a.corrigida = `você disse ${c.n} ${c.tipo}; a IA pôs ${descAte(a)}`;
+        a.ate_tipo = tipo; a.ate_quantidade = c.n; a.ate_alvo = null;
+      }
+    }
+    k++;
+  }
+  return plano;
+}
+
+async function compile(frase){
+  const {plano, descartes} = parse(frase);
+  ultimoErroModelo = null;
+  const modo = document.querySelector('input[name=motor]:checked').value;
+  if(modo === 'auto'){
+    const via = await compileWithModel(frase);
+    if(via) return {plano:expandirImpulsos(casarContagens(via, frase)), descartes,
+      fonte:`Gemini Nano · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
+  }
+  if(plano.length) return {plano:expandirImpulsos(plano), descartes,
+    fonte: modo === 'parser' ? 'determinístico (escolhido)'
+         : ultimoErroModelo ? 'determinístico (IA falhou)'
+         : 'determinístico (sem IA)'};
+  return {plano:[], descartes, fonte:'nenhuma'};
+}
+
+/* ============================================================
+   5. FÍSICA — Verlet + restrições de distância
+   ============================================================ */
+const GRAV = .44, DAMP = .994, ITER = 7;
+const MAXV = 18, MAXCORR = 6;
+const K_CAPTURA = 1.0;   // ganho do controle de equilibrio por colocacao de pe
+const ALTURA_ESPINHO = 46;                    // ponta dos espinhos: contato mata
+let morto = false, morteT = 0;
+const NOMES = ['head','neck','pelvis','elbowL','handL','elbowR','handR','kneeL','footL','kneeR','footR'];
+const OSSOS = [
+  ['head','neck',15],['neck','pelvis',30],
+  ['neck','elbowL',16],['elbowL','handL',16],
+  ['neck','elbowR',16],['elbowR','handR',16],
+  ['pelvis','kneeL',18],['kneeL','footL',18],
+  ['pelvis','kneeR',18],['kneeR','footR',18],
+];
+const PES = ['footL','footR'], MAOS = ['handL','handR'];
+
+let P = {}, C = [], trace = [];
+
+function buildBody(){
+  const base = {
+    pelvis:[0,-36], neck:[0,-66], head:[0,-81],
+    elbowL:[-11,-54], handL:[-16,-42], elbowR:[11,-54], handR:[16,-42],
+    kneeL:[-4,-18], footL:[-4,0], kneeR:[4,-18], footR:[4,0]
+  };
+  P = {}; C = []; trace = [];
+  for(const n of NOMES){
+    const [dx,dy] = base[n];
+    P[n] = {x:START_X+dx, y:GROUND+dy, px:START_X+dx, py:GROUND+dy, ground:false, wasGround:false, air:0};
+  }
+  for(const [a,b,l] of OSSOS) C.push({a:P[a], b:P[b], len:l});
+}
+
+// devolve o obstáculo em x, ou null. Substitui o antigo inPit booleano.
+function tetoEm(x, y){
+  for(const o of OBSTACULOS)
+    if(o.tipo === 'teto' && x > o.x0 && x < o.x1 && y < GROUND - o.vao) return o;
+  return null;
+}
+function vaoEm(x){
+  for(const o of OBSTACULOS) if(o.tipo==='vao' && x > o.x0 && x < o.x1) return o;
+  return null;
+}
+// encostou em espinho de qualquer vão?
+function emEspinho(){
+  for(const n of NOMES){
+    const o = vaoEm(P[n].x);
+    if(o && o.espinhos && P[n].y > GROUND + ALTURA_ESPINHO) return true;
+  }
+  return false;
+}
+function noFundoDeAlgumVao(){
+  const o = vaoEm(P.pelvis.x);
+  return !!o && P.pelvis.y >= o.fundo - 4;
+}
+
+// snapshot de contato: uma vez por frame, antes de qualquer colisão
+function frameStart(){
+  for(const n of NOMES) P[n].wasGround = P[n].ground;
+}
+function integrate(){
+  for(const n of NOMES){
+    const p = P[n];
+    let vx = (p.x-p.px)*DAMP, vy = (p.y-p.py)*DAMP;
+    const v = Math.hypot(vx,vy);
+    if(v > MAXV){ vx = vx/v*MAXV; vy = vy/v*MAXV; }
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + GRAV;
+  }
+}
+function solveBones(){
+  for(const c of C){
+    const dx = c.b.x-c.a.x, dy = c.b.y-c.a.y;
+    const d = Math.hypot(dx,dy) || 1e-6;
+    let corr = (d-c.len)*0.5;
+    if(corr >  MAXCORR) corr =  MAXCORR;
+    if(corr < -MAXCORR) corr = -MAXCORR;
+    const k = corr/d;
+    c.a.x += dx*k; c.a.y += dy*k;
+    c.b.x -= dx*k; c.b.y -= dy*k;
+  }
+}
+function collide(){
+  for(const n of NOMES){
+    const p = P[n];
+    p.ground = false;
+    if(p.x < 20) p.x = 20;
+    // bloco a meia altura: resolve pelo eixo de menor penetração. Pela lateral
+    // ele é barrado; por baixo é empurrado para o vão.
+    const tt = tetoEm(p.x, p.y);
+    if(tt){
+      const penY = (GROUND - tt.vao) - p.y, penL = p.x - tt.x0, penR = tt.x1 - p.x;
+      if(penL < penY && penL < penR){ p.x = tt.x0; p.px = p.x; }
+      else if(penR < penY){ p.x = tt.x1; p.px = p.x; }
+      else { p.y = GROUND - tt.vao; if(p.py < p.y) p.py = p.y; }
+    }
+    if(p.y <= GROUND) continue;
+    const o = vaoEm(p.x);
+    if(o){
+      // o vão tem paredes e piso: sem isso os ossos esticam e explodem
+      // a parede absorve: sem zerar a velocidade horizontal o clamp bombeava energia
+      if(p.x < o.x0+3){ p.x = o.x0+3; p.px = p.x; }
+      if(p.x > o.x1-3){ p.x = o.x1-3; p.px = p.x; }
+      if(p.y > o.fundo){ p.y = o.fundo; p.ground = true; }
+    }else{
+      p.y = GROUND;
+      // o pé de balanço quase não agarra; sem isso os dois arrastam e ele tomba
+      const pe  = (n==='footL'||n==='footR');
+      const mao = (n==='handL'||n==='handR') && ctrl.verbo==='rastejar';
+      const fr = (pe || mao) ? (swing[n] > 0 ? .08 : .62) : .35;
+      p.px += (p.x-p.px)*fr;                    // atrito
+      p.ground = true;
+    }
+  }
+}
+
+/* ============================================================
+   6. POSE ALVO — o boneco tenta, a física atrapalha
+   ============================================================ */
+const TAU = Math.PI*2;
+
+// uma única fonte de verdade da marcha: a velocidade sai daqui, não de um número solto
+const GAIT = {
+  correr:     {legLen:32, stride:21, lift:16, ang:.20,  armSw:15, cad:2.6},
+  andar:      {legLen:34, stride:22, lift:17, ang:.07,  armSw:9,  cad:1.3},
+  parar:      {legLen:34, stride:0,  lift:0,  ang:0,    armSw:3,  cad:0},
+  agachar:    {legLen:19, stride:0,  lift:0,  ang:.16,  armSw:3,  cad:0},
+  rastejar:   {legLen:30, stride:11, lift:3,  ang:1.32, armSw:16, cad:1.2},
+  pular:      {legLen:36, stride:0,  lift:0,  ang:.10,  armSw:4,  cad:0},
+  cambalhota: {legLen:16, stride:0,  lift:0,  ang:.10,  armSw:2,  cad:0},
+};
+
+function poseFor(verbo, phase, captura){
+  // retorna alvos locais (pelvis na origem, +y para baixo)
+  const t = {};
+  const G0 = GAIT[verbo] || GAIT.parar;
+  const {legLen, stride, lift, armSw} = G0;
+
+  t.neck  = [0,-30];
+  t.head  = [0,-45];
+
+  // Rastejo ondula. Sem isso ele fica colado no chão e só desliza na horizontal.
+  // Amplitude calibrada em 3/3/0.08: acima disso a onda briga com a propulsão
+  // das mãos e a velocidade despenca de 145 para 25px/s.
+  let ondaPernas = 0;
+  if(verbo === 'rastejar'){
+    const w = Math.sin(TAU*phase);
+    t.neck = [0, -30 - 3*w];
+    t.head = [0, -45 - 4.8*w];
+    ondaPernas = -3*w;
+  }
+
+  const fase = [phase, (phase+.5)%1];
+  ['L','R'].forEach((s,i)=>{
+    // sw>0 = pé no ar. Precisa ser negativo de sin: o pé varre para FRENTE
+    // quando cos sobe (f de .5 a 1), e é aí que ele tem que estar levantado.
+    const f = fase[i], sw = -Math.sin(TAU*f);
+    // o pé no ar se planta À FRENTE do corpo que está caindo. Sem este termo
+    // não existe equilíbrio nenhum: qualquer inclinação cresce até ele virar.
+    const fx = stride*Math.cos(TAU*f) + (sw>0 ? captura : 0);
+    const fy = legLen - (sw>0 ? lift*sw : 0);
+    t['foot'+s] = [fx, fy + ondaPernas*(i ? -1 : 1)];
+    t['knee'+s] = [fx*0.5 + 5, fy*0.5 + ondaPernas*0.5*(i ? -1 : 1)];
+    const hx = -armSw*Math.cos(TAU*f)*1.2;
+    t['hand'+s] = [hx, verbo==='rastejar' ? -8 : -6];
+    t['elbow'+s] = [hx*0.5, -20];
+  });
+  return {t, legLen};
+}
+
+const PESO = {footL:1.8, footR:1.8, kneeL:1.5, kneeR:1.5, neck:1.2, head:.9,
+              handL:.5, handR:.5, elbowL:.6, elbowR:.6};
+
+// useAng vem pronto de drive(): calculado UMA vez por frame, não por iteração
+function applyPose(verbo, phase, poseGain, useAng, fullGain, captura){
+  const {t, legLen} = poseFor(verbo, phase, captura||0);
+  const liftAtual = (GAIT[verbo] || GAIT.parar).lift;
+  const pel = P.pelvis;
+  const cs = Math.cos(useAng), sn = Math.sin(useAng);
+
+  for(const n in t){
+    const [lx,ly] = t[n];
+    const wx = pel.x + lx*cs - ly*sn;
+    let   wy = pel.y + lx*sn + ly*cs;
+    // rastejando, a mão do balanço tem que sair do chão para poder plantar de
+    // novo à frente. Sem isso as duas arrastam e ele desliza rígido.
+    if(verbo === 'rastejar' && (n === 'handL' || n === 'handR') && swing[n] > 0)
+      wy = Math.min(wy, GROUND - LIFT_MAO*swing[n]);
+    const p = P[n];
+    const w = PESO[n] || 1;                     // pernas mandam mais que braços
+    p.x += (wx-p.x)*poseGain*w;
+    p.y += (wy-p.y)*poseGain*w;
+  }
+  // sustentação do quadril quando há pé no chão
+  if((P.footL.ground || P.footR.ground) && verbo!=='rastejar'){
+    const alvoY = GROUND - legLen;
+    if(pel.y > alvoY) pel.y += (alvoY-pel.y)*fullGain*0.5;
+  }
+}
+
+/* ============================================================
+   7. CONTROLADOR
+   ============================================================ */
+const ctrl = {verbo:'parar', intensidade:'normal', equilibrio:'normal', phase:0};
+// sin>0 = pé no ar (balanço); sin<=0 = pé plantado (apoio)
+const swing = {footL:0, footR:0, handL:0, handR:0},
+      swingPrev = {footL:0, footR:0, handL:0, handR:0};
+const LIFT_MAO = 9;   // quanto a mão descola do chão no balanço do rastejo
+
+function setAction(a){
+  ctrl.verbo = a.verbo; ctrl.intensidade = a.intensidade; ctrl.equilibrio = a.equilibrio;
+  // âncora fixada só quando houver apoio: marcada no ar, ela prendia o boneco
+  // numa posição que ele nunca ocupou e a ação não segurava nada
+  ctrl.ancora = null;
+  ctrl.disparou = IMPULSIVOS.has(a.verbo) ? fireImpulse(a) : true;
+}
+function fireImpulse(a){
+  const m = IMPULSO_V[a.intensidade] || 8.6;
+  const grounded = PES.some(f=>P[f].ground) || P.pelvis.y > GROUND-40;
+  if(!grounded) return false;   // não deu: tenta de novo no próximo frame
+  if(a.verbo==='pular'){
+    // 0.10 e não 0.22: o pulo preserva o momento da corrida com um empurrão
+    // modesto. Em 0.22 ele quase dobrava a velocidade e vencia a fase sozinho.
+    // DEFINE a velocidade vertical em vez de somar. Somando, um pulo disparado
+    // durante a queda só cancelava a queda e não saía do chão — era o 2o pulo
+    // de "pula, pula, pula" desaparecendo.
+    for(const n of NOMES){ P[n].py = P[n].y + m; P[n].px -= m*0.10; }
+    return true;
+  }else{
+    let cx=0, cy=0;
+    for(const n of NOMES){ cx+=P[n].x; cy+=P[n].y; }
+    cx/=NOMES.length; cy/=NOMES.length;
+    const w = m*0.019;                          // ~1 volta a cada 0,5s, não 5,6 voltas/s
+    for(const n of NOMES){
+      const rx = P[n].x-cx, ry = P[n].y-cy;
+      P[n].px -= (-ry)*w;
+      P[n].py = P[n].y + m*0.30 - (rx)*w;   // mesma correção: define, não soma
+    }
+    return true;
+  }
+}
+
+function drive(dt){
+  const mult = MULT_INT[ctrl.intensidade] || .85;
+  const gain = GANHO_EQ[ctrl.equilibrio] || .095;
+  const G0   = GAIT[ctrl.verbo] || GAIT.parar;
+  const cad  = G0.cad * mult;                    // intensidade acelera a cadência
+  ctrl.phase = (ctrl.phase + cad*dt) % 1;
+  swingPrev.footL = swing.footL; swingPrev.footR = swing.footR;
+  swingPrev.handL = swing.handL; swingPrev.handR = swing.handR;
+  swing.footL = -Math.sin(TAU*ctrl.phase);
+  swing.footR = -Math.sin(TAU*((ctrl.phase+.5)%1));
+  // no rastejo a propulsão é das mãos: elas precisam do mesmo ciclo dos pés,
+  // em contrafase (braço direito avança com perna esquerda)
+  swing.handL = swing.footR;
+  swing.handR = swing.footL;
+
+  // orientação desejada do tronco: uma vez por frame, com o ganho cheio.
+  // descuidado deixa o alvo perto da moldura do corpo caído — ele não se levanta direito.
+  const real = Math.atan2(P.neck.x-P.pelvis.x, P.pelvis.y-P.neck.y);
+  const apoio = PES.some(f=>P[f].ground) || (ctrl.verbo==='rastejar' && MAOS.some(h=>P[h].ground));
+  const noAr  = !PES.some(f=>P[f].ground) && !MAOS.some(h=>P[h].ground);
+
+  // No ar ninguém dirige a própria marcha. A moldura acompanha o giro em vez de
+  // brigar com ele: travá-la durante a cambalhota bombeava energia e o lançava.
+  // Caído, ele SEMPRE tenta levantar. `equilibrio` governa quão bem ele se
+  // segura em movimento, não se ele tenta ficar de pé. Sem piso de ganho,
+  // `descuidado` deitado ficava deitado para sempre e a ação só estourava prazo.
+  const caido = Math.abs(real) > 1.0 && !noAr;
+  const gainEf = caido ? Math.max(gain, 0.08) : gain;
+
+  let useAng, autoridade;
+  if(noAr){
+    useAng = real;
+    autoridade = .18;
+  }else{
+    const lim = ctrl.verbo==='rastejar' ? [.6, 1.8] : [-.9, .9];
+    // o tronco cabeceia junto com a braçada: é o que dá leitura de ondulação
+    const alvoAng = G0.ang + (ctrl.verbo === 'rastejar'
+                              ? 0.08*Math.sin(TAU*ctrl.phase) : 0);
+    useAng = real + (alvoAng - real) * Math.min(1, gainEf*6);
+    // trava dura: sem isso a moldura inverte quando ele cai e os alvos dos pés
+    // vão parar atrás do corpo, o que faz o casamento de pose empurrá-lo para trás
+    useAng = Math.max(lim[0], Math.min(lim[1], useAng));
+    autoridade = 1;
+  }
+
+  // quanto mais inclinado, mais à frente o pé precisa aterrissar para segurar a queda
+  const captura = Math.max(-60, Math.min(60, K_CAPTURA * real * G0.legLen));
+
+  for(let k=0;k<ITER;k++){
+    applyPose(ctrl.verbo, ctrl.phase, gainEf*1.6/ITER*autoridade, useAng, gainEf, captura);
+    solveBones();
+  }
+
+  // velocidade sai da marcha: ~4 passadas de avanço por ciclo completo
+  const alvoV = 4*G0.stride*cad/60 * (ctrl.verbo==='rastejar' ? .7 : 1);
+  // embolado no chão ele se debate no lugar, não desliza para a frente
+  const util  = ctrl.verbo==='rastejar' ? true : Math.abs(real) < 1.0;
+  // Tração só no quadril, com ganho baixo. O governador no corpo inteiro dava
+  // passada mais uniforme, mas junto com K_CAPTURA=2.0 deixava o boneco
+  // agachado e a corrida perdia fluidez. Uniformidade não vale esse preço.
+  // Tração no quadril. O governador no corpo inteiro travava o `correr maximo`,
+  // que passa muito tempo fora da faixa de tração e não conseguia se recuperar.
+  // `parar` e `agachar` precisam frear ativamente: sem isso ele desliza com a
+  // inércia que trouxe e cai no buraco depois de receber ordem de parar.
+  const freia = (ctrl.verbo === 'parar' || ctrl.verbo === 'agachar');
+  // Frear não exige estar de pé nem com os pés no chão: qualquer contato basta,
+  // e o tronco pode estar em qualquer ângulo. Exigir `util` fazia `agachar`
+  // depois de um pouso ruim não ter autoridade e o boneco deslizar com a inércia.
+  const apoioAmplo = NOMES.some(n => P[n].ground);
+  if(freia){
+    if(apoioAmplo){
+      if(ctrl.ancora == null) ctrl.ancora = P.pelvis.x;
+      const core = P.pelvis;
+      const vx = core.x - core.px;
+      core.px = core.x - (vx + (0 - vx)*0.30);
+      for(const n of NOMES){ const v = P[n].x - P[n].px; P[n].px += v*0.30; }
+    }
+  }else if(alvoV>0 && apoio && util){
+    const core = P.pelvis;
+    const vx = core.x - core.px;
+    core.px = core.x - (vx + (alvoV - vx)*0.09);
+  }
+  // Mandado para a frente, ele não pode ter deriva líquida para trás. Remove só
+  // a componente negativa do corpo inteiro; o movimento relativo dos membros fica.
+  if(alvoV>0 && apoio && !freia){
+    let vm = 0;
+    for(const n of NOMES) vm += P[n].x - P[n].px;
+    vm /= NOMES.length;
+    if(vm < 0) for(const n of NOMES) P[n].px += vm*0.30;
+  }
+  // `parar` é manter a posição, não só zerar a velocidade. Frear não basta: a
+  // pose puxa o tronco para a vertical e arrasta o quadril para trás enquanto
+  // isso acontece. Ancorar no x onde a ordem chegou derruba a deriva de 64 para 2px.
+  if(freia && apoioAmplo && ctrl.ancora != null){
+    const err = ctrl.ancora - P.pelvis.x;
+    if(Math.abs(err) > 2) for(const n of NOMES){ P[n].x += err*0.08; P[n].px += err*0.08; }
+  }
+}
+
+/* ============================================================
+   8. EVENTOS
+   ============================================================ */
+const ev = {passo:0, bracada:0, pouso:false, queda:false};
+let hudPassos = '0';
+let ultimoErroModelo = null;
+let ultimaLatencia = null;
+let ultimoContexto = null;
+let ultimaVoz = null;
+const latencias = [];
+let stepLock = 0;
+
+function detectEvents(dt){
+  stepLock = Math.max(0, stepLock-dt);
+  for(const n of NOMES) P[n].air = P[n].ground ? 0 : P[n].air + dt;
+  const tronco = Math.abs(Math.atan2(P.neck.x-P.pelvis.x, P.pelvis.y-P.neck.y));
+  const loco = ctrl.verbo==='correr' || ctrl.verbo==='andar';
+  // Passada = a perna completar o balanço e plantar no ciclo, com o corpo de pé
+  // e com apoio no chão. É o que o jogador vê contando as pernas. Contar contato
+  // bruto depende de atrito e ruído, e diverge do que está na tela.
+  // NÃO exigir pé no chão: quem corre fica no ar entre as passadas, e exigir
+  // contato no instante da contagem derruba uma passada a cada arrancada.
+  // Só descarta se ele estiver em voo longo, que não é passada nenhuma.
+  const voando = PES.every(f => (P[f].air||0) > .35);
+  if(loco && tronco < 1.0 && !voando){
+    for(const f of PES){
+      if(swingPrev[f] > 0 && swing[f] <= 0){ ev.passo++; break; }
+    }
+  }
+  if(ctrl.verbo==='rastejar'){
+    for(const h of MAOS){
+      if(swingPrev[h] > 0 && swing[h] <= 0){ ev.bracada++; break; }
+    }
+  }
+  // pousou = pé OU tronco no chão. Só com os pés, um boneco deitado de lado
+  // nunca "pousa" e a ação impulsiva fica presa até estourar o prazo.
+  ev.pouso = PES.some(f=>P[f].ground) || P.pelvis.ground || P.neck.ground;
+  ev.queda = (P.neck.y > GROUND-16 || P.head.y > GROUND-14) && !vaoEm(P.neck.x);
+}
+function inZone(name){
+  const z = ZONES[name]; if(!z) return false;
+  if(z.aberta) return P.pelvis.x >= z.x0;
+  return P.pelvis.x >= z.x0 && P.pelvis.x <= z.x1;
+}
+
+/* ============================================================
+   9. EXECUTOR DE PLANO
+   ============================================================ */
+class Runner{
+  constructor(plano){
+    this.plano = plano; this.i = -1; this.t = 0;
+    this.status = plano.map(()=> 'pendente');
+    this.dur = plano.map(()=> null);
+    this.done = false; this.airLock = 0;
+    this.next();
+  }
+  next(){
+    if(this.i >= 0) this.i++;
+    else this.i = 0;
+    this.t = 0; ev.passo = 0; ev.bracada = 0; this.airLock = 0;
+    if(this.i >= this.plano.length){ this.done = true; return; }
+    this.preencherVago();
+    setAction(this.plano[this.i]);
+  }
+  // Um prazo fixo não serve para pular (menos de 1s) e para atravessar a fase
+  // andando devagar (14s). Alvo espacial ganha prazo proporcional à distância.
+  prazo(){
+    const a = this.plano[this.i];
+    if(a.ate_tipo !== 'alvo') return TIMEOUT;
+    if(a.verbo === 'parar' || a.verbo === 'agachar') return TIMEOUT;
+    const z = ZONES[a.ate_alvo];
+    if(!z) return TIMEOUT;
+    const d = Math.abs(z.x0 - P.pelvis.x);
+    const v = Math.max(30, (VEL_ESPERADA[a.verbo]||100) * (MULT_INT[a.intensidade]||.85));
+    return Math.min(18, Math.max(TIMEOUT, d/v * 2.2));
+  }
+  // preenche o que o jogador deixou em branco, e registra o que foi preenchido
+  preencherVago(){
+    const a = this.plano[this.i];
+    if(!a || this.i === this.plano.length-1) return;      // a última pode ser 'sempre'
+    if(a.ate_tipo !== 'sempre' || IMPULSIVOS.has(a.verbo)) return;
+    if(a.verbo === 'parar' || a.verbo === 'agachar'){
+      a.ate_tipo = 'tempo'; a.ate_quantidade = 1.5;
+    }else{
+      a.ate_tipo = (a.verbo === 'rastejar') ? 'bracadas' : 'passos';
+      a.ate_quantidade = PADRAO_VAGO_ALEATORIO
+        ? 2 + Math.floor(Math.random()*5)
+        : PADRAO_CICLOS;
+    }
+    a.preenchido = `não foi dito → ${descAte(a)}`;
+  }
+
+  finish(kind){
+    if(this.i < this.status.length){
+      const a = this.plano[this.i];
+      this.status[this.i] = kind; this.dur[this.i] = this.t;
+      // trava o mostrador no valor que disparou: senao o ultimo numero visivel e N-1
+      if(a.ate_tipo === 'passos') hudPassos = `${kind==='ok' ? a.ate_quantidade : ev.passo}/${a.ate_quantidade}`;
+    }
+    this.next();
+  }
+  update(dt){
+    if(this.done) return;
+    const a = this.plano[this.i];
+    this.t += dt;
+    if(!ev.pouso) this.airLock += dt;
+
+    let ok = false;
+    switch(a.ate_tipo){
+      case 'passos':   ok = ev.passo    >= (a.ate_quantidade||1); break;
+      case 'bracadas': ok = ev.bracada  >= (a.ate_quantidade||1); break;
+      case 'tempo':    ok = this.t      >= (a.ate_quantidade||1); break;
+      case 'alvo':     ok = inZone(a.ate_alvo); break;
+      case 'imediato':
+        // se o impulso não saiu (estava quicando), tenta de novo em vez de
+        // fechar a ação em silêncio — era assim que o 2o pulo era engolido
+        if(!ctrl.disparou) ctrl.disparou = fireImpulse(a);
+        ok = ctrl.disparou && this.airLock > .18 && ev.pouso;
+        break;
+      case 'sempre':   ok = false; break;
+    }
+    // 'sempre' so vale ate o fim da fase na ULTIMA acao; antes disso trava o plano
+    const podeEstourar = a.ate_tipo !== 'sempre' || this.i < this.plano.length-1;
+    // piso de duração vale para TODAS as ações, não só as impulsivas
+    const piso = IMPULSIVOS.has(a.verbo) ? DURACAO_MINIMA_IMPULSO : DURACAO_MINIMA;
+    if(ok && this.t >= piso) this.finish('ok');
+    else if(podeEstourar && this.t > this.prazo()) this.finish('timeout');
+  }
+}
+
+/* ============================================================
+   10. RENDER
+   ============================================================ */
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const col = n => css.getPropertyValue(n).trim();
+
+let camX = 0;
+function draw(){
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,W,H);
+  g.scale(S,S);
+  const w = W/S, h = H/S;
+  // câmera só entra em ação se ele passar da borda: sem isso, qualquer excesso
+  // vira tela vazia e não dá para ver o que aconteceu
+  const alvoCam = Math.max(0, P.pelvis.x/S - w*0.7);
+  camX += (alvoCam - camX) * 0.12;
+  g.translate(-camX, 0);
+
+  // papel milimetrado
+  g.strokeStyle = col('--grid'); g.lineWidth = .5;
+  g.beginPath();
+  const x0g = Math.floor(camX/20)*20, x1g = camX + w;
+  for(let x=x0g;x<=x1g;x+=20){ g.moveTo(x,0); g.lineTo(x,h); }
+  for(let y=0;y<=h;y+=20){ g.moveTo(camX,y); g.lineTo(x1g,y); }
+  g.stroke();
+
+  const G2 = GROUND/S;
+
+  // zonas nomeadas
+  g.font = '9px "IBM Plex Mono", monospace';
+  for(const n in ZONES){
+    const z = ZONES[n];
+    g.fillStyle = 'rgba(31,73,199,.09)';
+    g.fillRect(z.x0/S, G2-56, (z.x1-z.x0)/S, 56);
+    g.fillStyle = col('--trace');
+    g.fillText(n, z.x0/S+2, G2-60);
+  }
+
+  // solo com o vão do buraco
+  // solo em segmentos, um por trecho entre vãos
+  const vaos = OBSTACULOS.filter(o=>o.tipo==='vao').slice().sort((a,b)=>a.x0-b.x0);
+  g.strokeStyle = col('--rule'); g.lineWidth = 1.6;
+  g.beginPath();
+  let cur = 0;
+  for(const o of vaos){ g.moveTo(cur, G2); g.lineTo(o.x0/S, G2); cur = o.x1/S; }
+  g.moveTo(cur, G2); g.lineTo(camX + w, G2);
+  g.stroke();
+
+  // paredes e espinhos de cada vão
+  const hEsp = ALTURA_ESPINHO/S;
+  for(const o of vaos){
+    const a = o.x0/S, b = o.x1/S, f = o.fundo/S;
+    g.strokeStyle = col('--alert'); g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(a, G2); g.lineTo(a, f);
+    g.moveTo(b, G2); g.lineTo(b, f);
+    g.stroke();
+    if(o.espinhos){
+      // os espinhos nascem no fundo e a PONTA fica exatamente na linha de morte
+      // (GROUND + ALTURA_ESPINHO), então o desenho mostra o hitbox de verdade
+      g.beginPath();
+      for(let x=a+3; x<b-3; x+=14){
+        const larg = Math.min(14, b-3-x);
+        g.moveTo(x, f); g.lineTo(x+larg/2, G2+hEsp); g.lineTo(x+larg, f);
+      }
+      g.stroke();
+    }
+  }
+
+  // blocos a meia altura
+  for(const o of OBSTACULOS.filter(o => o.tipo === 'teto')){
+    const a = o.x0/S, b = o.x1/S, base = (GROUND - o.vao)/S;
+    g.fillStyle = 'rgba(20,23,19,.10)';
+    g.fillRect(a, 0, b-a, base);
+    g.strokeStyle = col('--rule'); g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(a, 0); g.lineTo(a, base); g.lineTo(b, base); g.lineTo(b, 0); g.stroke();
+    g.strokeStyle = col('--rule'); g.lineWidth = .5; g.globalAlpha = .5;
+    g.beginPath();
+    for(let x = a-base; x < b; x += 7){ g.moveTo(x, base); g.lineTo(x + base, 0); }
+    g.stroke(); g.globalAlpha = 1;
+  }
+
+  // rastro do quadril
+  if(trace.length>1){
+    g.strokeStyle = col('--trace'); g.lineWidth = .9; g.globalAlpha = .55;
+    g.beginPath();
+    g.moveTo(trace[0][0]/S, trace[0][1]/S);
+    for(let i=1;i<trace.length;i++) g.lineTo(trace[i][0]/S, trace[i][1]/S);
+    g.stroke(); g.globalAlpha = 1;
+  }
+
+  // boneco
+  g.strokeStyle = morto ? col('--alert') : col('--ink'); g.lineWidth = 2.6;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath();
+  for(const [a,b] of OSSOS){
+    if(a==='head') continue;
+    g.moveTo(P[a].x/S, P[a].y/S); g.lineTo(P[b].x/S, P[b].y/S);
+  }
+  g.stroke();
+  g.beginPath();
+  g.arc(P.head.x/S, P.head.y/S, 6.5, 0, TAU);
+  g.fillStyle = morto ? col('--alert') : col('--ink'); g.fill();
+
+  // ele saiu por cima: marca onde está para não perdermos a leitura
+  const py = P.pelvis.y/S, px = P.pelvis.x/S;
+  if(py < 8){
+    g.fillStyle = col('--alert');
+    g.beginPath();
+    g.moveTo(px-6, 11); g.lineTo(px+6, 11); g.lineTo(px, 2); g.closePath(); g.fill();
+    g.font = '9px "IBM Plex Mono", monospace';
+    g.fillText(Math.round(8-py)+'px acima', px+10, 11);
+  }
+}
+
+/* ============================================================
+   11. LOOP
+   ============================================================ */
+let runner = null, running = false, elapsed = 0, verdict = '';
+const $ = id => document.getElementById(id);
+
+function tick(){
+  const dt = 1/60;
+  if(running && runner){
+    elapsed += dt;
+    frameStart();
+    integrate();
+    if(!morto) drive(dt);                      // morto = ragdoll mole, sem músculo
+    for(let k=0;k<3;k++){ solveBones(); collide(); }
+    detectEvents(dt);
+    if(!morto) runner.update(dt);
+
+    // espinho é evento terminal do mundo, não divergência de plano
+    if(!morto && emEspinho()){
+      morto = true; morteT = 0;
+      if(runner.i < runner.status.length) runner.status[runner.i] = 'morte';
+    }
+    if(morto){
+      morteT += dt;
+      if(morteT > .9){ running = false; verdict = 'morreu nos espinhos'; }
+    }
+
+    if(trace.length===0 || Math.hypot(P.pelvis.x-trace[trace.length-1][0], P.pelvis.y-trace[trace.length-1][1])>4)
+      trace.push([P.pelvis.x, P.pelvis.y]);
+
+    const dePe   = PES.some(f=>P[f].ground) && P.neck.y < GROUND-25;
+    // chegar é chegar. Exigir estar de pé fazia o rastejo atravessar a chegada
+    // sem vencer. Só o contato com o chão importa, para não vencer em pleno voo.
+    const noChao = NOMES.some(n => P[n].ground);
+    if(morto){ /* a morte já decide o desfecho */ }
+    else if(inZone('chegada') && noChao){
+      running=false; verdict = dePe ? 'chegou' : 'chegou caído';
+    }
+    else if(noFundoDeAlgumVao()){ running=false; verdict='caiu no buraco'; }
+    else if(runner.done && elapsed>0.5){
+      running=false;
+      verdict = inZone('chegada') ? (dePe ? 'chegou' : 'chegou caído') : 'plano acabou fora da chegada';
+    }
+    renderPlan();
+  }
+  draw();
+  const _a = runner && !runner.done && runner.i>=0 ? runner.plano[runner.i] : null;
+  if(_a && _a.ate_tipo==='passos') hudPassos = `${ev.passo}/${_a.ate_quantidade}`;
+  $('hPassos').textContent = hudPassos;
+  $('hBracadas').textContent = ev.bracada;
+  $('hT').textContent = elapsed.toFixed(1);
+  $('hAcao').textContent = !runner ? '—'
+    : runner.done ? `plano concluído (${runner.plano.length} ações)`
+    : runner.i>=0 ? `${runner.i+1}/${runner.plano.length} ${runner.plano[runner.i].verbo}` : '—';
+  const v = $('hVerdict');
+  v.textContent = verdict;
+  v.className = 'verdict ' + (verdict==='chegou' ? 'win' : verdict ? 'lose' : '');
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================
+   12. UI
+   ============================================================ */
+let lastDescartes = [], lastFonte = '—';
+
+function descAte(a){
+  switch(a.ate_tipo){
+    case 'passos':   return `passos:${a.ate_quantidade}`;
+    case 'bracadas': return `braçadas:${a.ate_quantidade}`;
+    case 'tempo':    return `tempo:${a.ate_quantidade}s`;
+    case 'alvo':     return `alvo:${a.ate_alvo}`;
+    case 'imediato': return 'imediato';
+    default:         return 'sempre';
+  }
+}
+function renderPlan(){
+  const ol = $('plan');
+  if(!runner || !runner.plano.length){
+    ol.innerHTML = '<li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li>';
+    return;
+  }
+  ol.innerHTML = runner.plano.map((a,i)=>{
+    const st = runner.status[i];
+    const cls = [i===runner.i && !runner.done ? 'active' : '', st==='ok'||st==='timeout' ? 'done' : '', st==='timeout' ? 'timeout' : ''].join(' ');
+    const pedido = a.equilibrio;
+    const forcado = aplicarTeto(a.intensidade,'firme') !== 'firme' && a.intensidade==='maximo';
+    const notas = [a.corrigida && `<span style="color:var(--alert)">↳ ${a.corrigida}</span>`,
+                   a.preenchido && `<span style="color:var(--muted)">↳ ${a.preenchido}</span>`]
+                  .filter(Boolean).join('<br>');
+    const motivo = notas ? `<div style="grid-column:2/4;font-size:11px;padding-top:3px">${notas}</div>` : '';
+    return `<li class="${cls}">
+      <span class="n">${i+1}</span>
+      <span class="body">${a.verbo} <span class="dim">·</span> ${a.intensidade} <span class="dim">·</span> <span class="${forcado?'forced':''}">${pedido}${forcado?' (teto)':''}</span> <span class="dim">·</span> ${descAte(a)}</span>
+      <span class="st">${a.corrigida ? '<span style="color:var(--alert)">corrigida</span> ' : ''}${st==='timeout' ? 'timeout' : st==='ok' ? 'ok' : ''}</span>
+      ${motivo}
+    </li>`;
+  }).join('');
+  $('src').textContent = lastFonte;
+  $('erro').innerHTML = ultimoErroModelo
+    ? `A IA não respondeu, então o plano abaixo veio do parser. Erro: <code>${ultimoErroModelo}</code>`
+    : '';
+  $('discard').innerHTML = lastDescartes.length
+    ? 'Descartado pelo compilador: ' + lastDescartes.map(d=>`<code>${d}</code>`).join(' ')
+    : '';
+}
+
+function carregarFase(i){
+  faseAtual = i;
+  OBSTACULOS = FASES[i].obstaculos;
+  ZONES      = FASES[i].zones;
+  MANIFEST   = Object.keys(ZONES);
+  ORCAMENTO  = orcamentoDaFase();
+  cachePlano.clear();          // manifesto mudou: plano velho não vale mais
+  sessao = null;               // o prompt de sistema cita os alvos da fase
+  runner = null; lastFonte = '—'; lastDescartes = [];
+  resetLevel();
+  renderPlan();
+  pintaPalavras();
+  if(modelStatus === 'available') preAquecer();
+}
+
+function resetLevel(){
+  buildBody(); camX=0; running=false; elapsed=0; verdict=''; morto=false; morteT=0; hudPassos='0';
+  // TUDO tem que zerar. swingPrev sobrevivendo de uma execução anterior faz a
+  // detecção de cruzamento contar uma passada fantasma no primeiro frame, o que
+  // desloca a decolagem em uma passada inteira e quebra o determinismo.
+  ev.passo=0; ev.bracada=0; ev.pouso=false; ev.queda=false;
+  swing.footL=0; swing.footR=0; swingPrev.footL=0; swingPrev.footR=0;
+  stepLock=0;
+  ctrl.verbo='parar'; ctrl.intensidade='normal'; ctrl.equilibrio='normal';
+  ctrl.phase=0; ctrl.ancora=null;
+}
+
+$('run').addEventListener('click', async () => {
+  const frase = $('frase').value.trim();
+  if(!frase) return;
+  if(contaPalavras(frase) > ORCAMENTO){ pintaPalavras(); return; }
+  $('run').disabled = true;
+  const _lbl = $('run').textContent;
+  const _t0 = performance.now();
+  const _tick = setInterval(() => {
+    $('run').textContent = 'compilando ' + ((performance.now()-_t0)/1000).toFixed(1) + 's';
+  }, 100);
+  $('run').textContent = 'compilando 0.0s';
+  $('cancelar').style.display = '';
+  const {plano, descartes, fonte} = await compile(frase);
+  lastDescartes = descartes; lastFonte = fonte;
+  resetLevel();
+  if(!plano.length){
+    runner = null;
+    $('plan').innerHTML = '<li class="empty" style="display:block">O compilador não extraiu nenhuma ação. Use um verbo do vocabulário v1.</li>';
+    $('src').textContent = fonte;
+    $('erro').innerHTML = ultimoErroModelo
+      ? `A IA não respondeu. Erro: <code>${ultimoErroModelo}</code>`
+      : '';
+  }else{
+    runner = new Runner(plano);
+    running = true;
+    renderPlan();
+  }
+  clearInterval(_tick);
+  $('cancelar').style.display = 'none';
+  $('run').disabled = false;
+  const _dt = ((performance.now()-_t0)/1000).toFixed(1);
+  $('run').textContent = 'Executar (' + _dt + 's)';
+});
+$('baixar').addEventListener('click', baixarModelo);
+document.querySelectorAll('input[name=motor]').forEach(r =>
+  r.addEventListener('change', () => { if($('frase').value.trim()) $('run').click(); }));
+$('ajuda').addEventListener('click', () => { $('backdrop').classList.add('on'); syncModal(); });
+$('mfechar').addEventListener('click', () => $('backdrop').classList.remove('on'));
+$('backdrop').addEventListener('click', e => { if(e.target === $('backdrop')) $('backdrop').classList.remove('on'); });
+$('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); $('mdiag').click(); });
+$('baixar2').addEventListener('click', async () => {
+  const b = $('baixar2');
+  b.disabled = true; b.textContent = 'baixando…';
+  try{
+    const ses = await LanguageModel.create({
+      monitor(m){ m.addEventListener('downloadprogress', e => {
+        b.textContent = `baixando ${Math.round((e.loaded||0)*100)}%`;
+      }); }
+    });
+    ses.destroy && ses.destroy();
+    b.textContent = 'concluído';
+  }catch(e){
+    b.textContent = 'falhou';
+    $('mout').style.display = '';
+    $('mout').textContent = 'download falhou:\n' + String(e && e.message || e);
+  }
+  b.disabled = false;
+  await checkModel(); syncModal();
+  setTimeout(() => b.textContent = 'Baixar modelo', 2500);
+});
+$('mbench').addEventListener('click', async () => {
+  const out = $('bench'); out.style.display = '';
+  const b = $('mbench'); b.disabled = true; b.textContent = 'medindo…';
+  const L = ['medindo — cada linha é uma chamada real ao Nano', ''];
+  const pinta = () => out.textContent = L.join('\n');
+  const FRASE = 'corre 8 passos, pula e continua correndo até o final';
+
+  // prazo por chamada: uma medição travada não pode segurar as outras
+  const cron = async (rot, fn, prazoMs = 60000) => {
+    const t = performance.now();
+    L.push(rot.padEnd(38) + '…'); pinta();
+    let r;
+    try{
+      r = await Promise.race([fn(), new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('sem resposta em ' + prazoMs/1000 + 's')), prazoMs))]);
+      L[L.length-1] = rot.padEnd(38) + ((performance.now()-t)/1000).toFixed(1) + 's   '
+                    + String(r).replace(/\n/g,' / ').slice(0,44);
+    }catch(e){
+      L[L.length-1] = rot.padEnd(38) + 'ABORTOU  ' + String(e.message||e).slice(0,44);
+    }
+    pinta();
+  };
+
+  let s1 = null, s2 = null;
+  await cron('1. criar sessão vazia',            async () => { s1 = await LanguageModel.create(); return 'ok'; });
+  await cron('2. saída curta, sem system',       async () => (await s1.prompt('Diga apenas: ok')));
+  await cron('3. idem, 2a vez',                  async () => (await s1.prompt('Diga apenas: ok')));
+  const sysResolvido = SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0]);
+  await cron('4. criar sessão COM o system',     async () => { s2 = await LanguageModel.create({initialPrompts:[{role:'system',content:sysResolvido}]}); return 'ok'; });
+  await cron('5. saída curta, COM system',       async () => s2 ? (await s2.prompt('Diga apenas: ok')) : 'sessão não criada');
+  await cron('6. frase real, formato compacto',  async () => s2 ? (await s2.prompt(FRASE)) : 'sessão não criada');
+  await cron('7. mesma frase, 2a vez',           async () => s2 ? (await s2.prompt(FRASE)) : 'sessão não criada');
+  await cron('8. frase real COM responseConstraint', async () =>
+      s2 ? (await s2.prompt(FRASE, {responseConstraint: schemaFor(MANIFEST)})) : 'sessão não criada', 45000);
+  try{ s1 && s1.destroy && s1.destroy(); s2 && s2.destroy && s2.destroy(); }catch(e){}
+
+  L.push('');
+  L.push('Leitura:');
+  L.push('  2 vs 5  -> custo do prompt de sistema por chamada');
+  L.push('  4       -> custo de prefill na criação da sessão');
+  L.push('  5 vs 6  -> custo de gerar a saída (é o que encurtar o formato ataca)');
+  L.push('  6 vs 7  -> aquecimento');
+  L.push('  7 vs 8  -> custo do responseConstraint');
+  pinta();
+  b.disabled = false; b.textContent = 'Medir latência';
+});
+$('mdiag').addEventListener('click', async () => {
+  const out = $('mout'); out.style.display = '';
+  const L = [];
+  const ua = navigator.userAgent.match(/Chrome\/([\d.]+)/);
+  L.push('Chrome            : ' + (ua ? ua[1] : 'não identificado'));
+  L.push('origem            : ' + location.origin);
+  L.push('dentro de iframe  : ' + (window.self !== window.top ? 'SIM — pode bloquear a API' : 'não'));
+  const tem = 'LanguageModel' in self;
+  L.push('LanguageModel     : ' + (tem ? 'existe' : 'AUSENTE'));
+  if(tem){
+    try{
+      const a = await LanguageModel.availability();
+      L.push('availability()    : ' + a);
+      if(a === 'downloadable') L.push('                    -> clique em "Baixar modelo"');
+    }catch(e){ L.push('availability()    : erro — ' + String(e.message||e).slice(0,70)); }
+    try{
+      const p = await LanguageModel.params();
+      L.push('params()          : ' + JSON.stringify(p));
+    }catch(e){ L.push('params()          : não exposto na web (só em extensão)'); }
+    try{
+      const ses = await getSessao();
+      L.push('contextWindow     : ' + (ses.contextWindow ?? 'não exposto') + ' tokens');
+      L.push('contextUsage      : ' + (ses.contextUsage ?? 'não exposto') + ' tokens já ocupados');
+      if(ses.measureContextUsage){
+        const sys = SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0]);
+        L.push('prompt de sistema : ' + await ses.measureContextUsage(sys) + ' tokens');
+        L.push('frase típica      : ' + await ses.measureContextUsage('corre 8 passos, pula e corre até a chegada') + ' tokens');
+      }else L.push('measureContextUsage: não exposto nesta versão');
+    }catch(e){ L.push('contexto          : ' + String(e.message||e).slice(0,70)); }
+  }
+  L.push('');
+  L.push('model_version aparece em chrome://version, não pela API.');
+  out.textContent = L.join('\n');
+  await checkModel(); syncModal();
+});
+
+function syncModal(){
+  const rot = {available:'pronto', downloadable:'não baixado', downloading:'baixando…',
+               unavailable:'indisponível'}[modelStatus] || modelStatus;
+  $('mestado').textContent = 'estado: ' + rot;
+}
+// conta só palavras de verdade, não espaços nem pontuação solta
+function contaPalavras(t){
+  return (t.trim().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+}
+function pintaPalavras(){
+  const n = contaPalavras($('frase').value);
+  const el = $('contaPal');
+  el.textContent = n + '/' + ORCAMENTO;
+  const estourou = n > ORCAMENTO;
+  el.className = 'palavras' + (estourou ? ' estourou' : n > ORCAMENTO*0.8 ? ' apertado' : '');
+  $('frase').classList.toggle('estourou', estourou);
+  $('run').disabled = estourou || n === 0;
+  return !estourou;
+}
+$('frase').addEventListener('input', pintaPalavras);
+FASES.forEach((f,i) => {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = f.nome;
+  $('fase').appendChild(o);
+});
+$('fase').addEventListener('change', e => carregarFase(+e.target.value));
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, ouvindo = false, modoVoz = null;
+
+const LANGS = ['pt-BR', 'pt-PT', 'pt'];
+
+async function sondarVoz(){
+  if(!Rec) return null;
+  if(!Rec.available) return {lang:'pt-BR', local:false, estado:'sem sondagem'};
+  for(const lang of LANGS){
+    try{
+      const local = await Rec.available({langs:[lang], processLocally:true});
+      if(local === 'available') return {lang, local:true, estado:'no dispositivo'};
+      if(local === 'downloadable' || local === 'downloading')
+        return {lang, local:true, estado:local, precisaBaixar:true};
+    }catch(e){}
+    try{
+      const nuvem = await Rec.available({langs:[lang], processLocally:false});
+      if(nuvem === 'available') return {lang, local:false, estado:'na nuvem'};
+    }catch(e){}
+  }
+  return null;
+}
+
+async function baixarPacoteVoz(lang){
+  $('voz').innerHTML = 'baixando pacote de voz de <b>' + lang + '</b>…';
+  try{
+    const ok = await Rec.install({langs:[lang], processLocally:true});
+    $('voz').innerHTML = ok ? 'pacote instalado' : 'o navegador recusou o download';
+  }catch(e){ $('voz').innerHTML = 'download falhou: ' + String(e.message||e).slice(0,80); }
+  modoVoz = await sondarVoz();
+}
+
+async function iniciarVoz(){
+  if(!Rec){ $('voz').innerHTML = 'reconhecimento de voz indisponível neste navegador'; return; }
+  if(ouvindo){ rec.stop(); return; }
+
+  if(!modoVoz) modoVoz = await sondarVoz();
+  if(!modoVoz){
+    $('voz').innerHTML = 'nenhum idioma português disponível para reconhecimento';
+    return;
+  }
+  if(modoVoz.precisaBaixar){
+    await baixarPacoteVoz(modoVoz.lang);
+    if(modoVoz && modoVoz.precisaBaixar) return;
+  }
+
+  rec = new Rec();
+  rec.lang = modoVoz.lang;
+  rec.continuous = false;
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;
+  if(modoVoz.local){ try{ rec.processLocally = true; }catch(e){} }
+
+  let base = '', melhorConf = null, alternativas = [];
+
+  rec.onstart = () => {
+    ouvindo = true;
+    $('falar').classList.add('ouvindo');
+    $('falar').textContent = 'Ouvindo…';
+    $('voz').innerHTML = 'fale a instrução · <b>' + modoVoz.lang + '</b> ' + modoVoz.estado;
+    base = '';
+  };
+
+  rec.onresult = e => {
+    let parcial = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      const r = e.results[i];
+      if(r.isFinal){
+        base += r[0].transcript;
+        melhorConf = r[0].confidence;
+        alternativas = [...r].slice(1).map(a => a.transcript.trim()).filter(Boolean);
+      }else parcial += r[0].transcript;
+    }
+    $('frase').value = (base + parcial).trim();
+    pintaPalavras();
+  };
+
+  rec.onerror = e => {
+    const dica = {
+      'language-not-supported': ' — o pacote desse idioma não está instalado',
+      'not-allowed': ' — permissão de microfone negada',
+      'service-not-allowed': ' — reconhecimento bloqueado nesta origem; sirva por http://localhost',
+      'no-speech': ' — não ouvi nada',
+      'network': ' — sem rede e sem pacote local'
+    }[e.error] || '';
+    $('voz').innerHTML = 'erro: <b>' + e.error + '</b>' + dica;
+    modoVoz = null;
+  };
+
+  rec.onend = () => {
+    ouvindo = false;
+    $('falar').classList.remove('ouvindo');
+    $('falar').textContent = 'Falar';
+    if(!base) return;
+    const n = contaPalavras($('frase').value);
+    const partes = ['<b>' + modoVoz.lang + '</b> ' + modoVoz.estado];
+    if(melhorConf != null) partes.push('confiança <b>' + Math.round(melhorConf*100) + '%</b>');
+    partes.push(n + '/' + ORCAMENTO + ' palavras');
+    if(alternativas.length) partes.push('ouviu também: <b>' + alternativas.join('</b> / <b>') + '</b>');
+    $('voz').innerHTML = partes.join(' · ');
+    ultimaVoz = {lang: modoVoz.lang, local: modoVoz.local,
+                 confianca: melhorConf, alternativas, texto: $('frase').value};
+  };
+
+  try{ rec.start(); }catch(e){ $('voz').innerHTML = 'não foi possível iniciar: ' + e.message; }
+}
+
+$('falar').addEventListener('click', iniciarVoz);
+$('cancelar').addEventListener('click', () => { if(cancelarIA) cancelarIA(); });
+$('reset').addEventListener('click', () => { resetLevel(); if(runner) runner = null; renderPlan(); });
+document.querySelectorAll('.preset').forEach(b =>
+  b.addEventListener('click', () => {
+    $('frase').value = b.dataset.t;
+    if(pintaPalavras()) $('run').click();
+  }));
+
+function snapshot(){
+  const passo = Math.max(1, Math.ceil(trace.length/40));
+  return {
+    build: 80,
+    frase: $('frase').value.trim(),
+    fonte: lastFonte,
+    palavras: contaPalavras($('frase').value) + '/' + ORCAMENTO,
+    orcamento: {fase: FASES[faseAtual].nome, folga: FASES[faseAtual].folga,
+                obstaculos: OBSTACULOS.length, teto: ORCAMENTO},
+    schemaForcado: $('usarSchema').checked,
+    latenciaMs: ultimaLatencia,
+    sessaoQuente: !!sessao,
+    latenciasMs: latencias.slice(),
+    contexto: ultimoContexto,
+    voz: ultimaVoz,
+    erroModelo: ultimoErroModelo,
+    modelo: modelStatus,
+    descartado: lastDescartes,
+    veredito: verdict || (morto ? 'morrendo' : running ? 'em execução' : 'parado'),
+    t: +elapsed.toFixed(2),
+    eventos: {passos: ev.passo, bracadas: ev.bracada},
+    plano: runner ? runner.plano.map((a,i)=>({
+      verbo:a.verbo, intensidade:a.intensidade, equilibrio:a.equilibrio,
+      ate: descAte(a),
+      corrigida: a.corrigida || undefined,
+      preenchido: a.preenchido || undefined,
+      status: runner.status[i],
+      dur: runner.dur[i]!=null ? +runner.dur[i].toFixed(2) : null
+    })) : [],
+    corpo: {
+      pelvis:[Math.round(P.pelvis.x), Math.round(P.pelvis.y)],
+      neck:  [Math.round(P.neck.x),   Math.round(P.neck.y)],
+      pesNoChao: PES.filter(f=>P[f].ground),
+      anguloTronco: +Math.atan2(P.neck.x-P.pelvis.x, P.pelvis.y-P.neck.y).toFixed(2)
+    },
+    rastro: trace.filter((_,i)=> i % passo === 0).map(p=>[Math.round(p[0]), Math.round(p[1])])
+  };
+}
+$('diag').addEventListener('click', () => {
+  const txt = JSON.stringify(snapshot(), null, 1);
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  if(!ok && navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>{ok=true;}).catch(()=>{});
+  console.log(txt);
+  const b = $('diag');
+  b.textContent = ok ? 'Copiado' : 'Veja o console';
+  setTimeout(()=> b.textContent = 'Copiar diagnóstico', 1600);
+});
+
+buildBody();
+carregarFase(0);
+checkModel().then(() => {
+  if(modelStatus === 'available') preAquecer();
+  // sem modelo, abre a instrução uma vez — o seletor determinístico segue disponível
+  if(modelStatus !== 'available'){ $('backdrop').classList.add('on'); syncModal(); }
+});
+tick();
+</script>
+</body>
+</html>
