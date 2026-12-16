@@ -152,7 +152,8 @@ const RE_EQ = [
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
-const RE_CLAUSE_BREAK = /[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
+const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
+const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
@@ -206,6 +207,8 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
   return {verbo, intensidade, equilibrio:aplicarTeto(intensidade,equilibrio),
           ate_tipo, ate_quantidade, ate_alvo, corrigida, repetir};
 }
+
+const alvoExplicitoEm = (texto, alvo) => new RegExp('\\bate (?:[ao]s? )?'+alvo+'\\b').test(texto);
 
 function parse(frase){
   const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
@@ -262,7 +265,7 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
     else {
-      const destinos = MANIFEST.filter(n => new RegExp('\\bate (?:[ao]s? )?'+n+'\\b').test(cl));
+      const destinos = MANIFEST.filter(n => alvoExplicitoEm(cl,n));
       alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
       alvo = alvoExplicito || MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl)) || null;
       if(alvo) ate_tipo='alvo';
@@ -367,8 +370,10 @@ function expandirImpulsos(plano){
 // condições de passos que o modelo já declarou, salvo um ordinal que marca o salto.
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
+const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
+const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
-  '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_VERBO.find(([,v])=>v==='pular')[0].source + ')';
+  '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_PULAR.source + ')';
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
@@ -439,7 +444,8 @@ function contagensDaFrase(f){
       if(tipo==='passos'){
         const context=stepCountContext(stepText,m.index,end);
         const sourceIndex=context.verbo ? parse(normalized.slice(0,context.end)).plano.length-1 : -1;
-        out.push({n,tipo,verbo:context.verbo,sourceIndex,ordinal});
+        const trechoOrdinal=ordinal ? stepText.slice(0,m.index).split(RE_ORDINAL_COMMAND_BREAK).at(-1) : '';
+        out.push({n,tipo,verbo:context.verbo,sourceIndex,ordinal,trechoOrdinal});
         continue;
       }
       const verbo=tipo==='rep:pular' ? 'pular' : tipo==='rep:cambalhota' ? 'cambalhota'
@@ -472,12 +478,14 @@ function gruposPorVerbo(actions){
   return out;
 }
 
+const slotsComTempo = (nums, source) => new Set(nums
+  .filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo).map(c=>c.sourceIndex));
+
 function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDaFrase(frase)){
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
   const source=parse(frase).plano;
-  const timedSlots=new Set(nums.filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo)
-    .map(c=>c.sourceIndex));
+  const timedSlots=slotsComTempo(nums,source);
 
   const applyCount=(a,c)=>{
     if(collapseRepetitions && a.ate_tipo==='passos' && !c.ordinal) return a;
@@ -567,13 +575,19 @@ function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDa
   return out;
 }
 
-function reduzirAcoesIguais(plano, base, nums){
+function reduzirAcoesExcedentes(plano, base, nums){
   const source=base.plano;
   const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
-  if(requested.length!==emitted.length || emitted.some((g,i)=>g.verbo!==requested[i].verbo)) return plano;
+  const targetSlots=new Set(base.alvosExplicitos);
+  const finish=requested.at(-1);
+  const missingFinish=requested.length===emitted.length+1 && emitted.at(-1)?.verbo==='pular' &&
+    finish.verbo===emitted.at(-2)?.verbo && finish.items.length===1 && targetSlots.has(finish.items[0].index);
+  if((!missingFinish && requested.length!==emitted.length) ||
+     emitted.some((g,i)=>g.verbo!==requested[i].verbo)) return plano;
   const countSlots=new Set(nums.filter(c=>!c.tipo.startsWith('rep:') &&
     source[c.sourceIndex] && combina(source[c.sourceIndex],c)).map(c=>c.sourceIndex));
-  const targetSlots=new Set(base.alvosExplicitos);
+  const timedSlots=slotsComTempo(nums,source);
+  let mixedBeforeJump=false;
   const candidates=emitted.map(({items},i)=>{
     const actions=items.map(item=>item.action);
     const slots=requested[i].items, first=actions[0];
@@ -581,19 +595,39 @@ function reduzirAcoesIguais(plano, base, nums){
        first.ate_quantidade!=null || first.ate_alvo!=null || first.repetir!==1 ||
        !slots.every(({index})=>countSlots.has(index) || targetSlots.has(index))) return null;
     const fields=Object.entries(first);
-    return actions.every(a=>fields.every(([k,v])=>a[k]===v)) ? actions.slice(0,slots.length) : null;
+    const igual = a=>fields.every(([k,v])=>a[k]===v);
+    if(actions.every(igual)) return actions.slice(0,slots.length);
+
+    const [{index,action}]=slots, last=actions.at(-1);
+    const ordinal = slots.length===1 && !timedSlots.has(index) && nums.find(c=>c.ordinal && c.tipo==='passos' &&
+      c.sourceIndex===index && c.verbo===action.verbo && action.ate_tipo==='passos' &&
+      c.n===action.ate_quantidade);
+    if(!ordinal) return null;
+    const terminal = (last.ate_tipo==='alvo' && last.ate_alvo && last.ate_quantidade==null &&
+      !alvoExplicitoEm(ordinal.trechoOrdinal,last.ate_alvo)) ||
+      (last.ate_tipo==='passos' && last.ate_quantidade===action.ate_quantidade && last.ate_alvo==null);
+    if(terminal &&
+       igual({...last,ate_tipo:'sempre',ate_quantidade:null,ate_alvo:null}) && actions.slice(0,-1).every(igual)){
+      if(i===emitted.length-2) mixedBeforeJump=true;
+      return [first];
+    }
+    return null;
   });
-  return emitted.flatMap(({items,verbo},i)=>{
+  if(missingFinish && (!mixedBeforeJump ||
+     emitted.some((g,i)=>i!==emitted.length-2 && g.items.length!==requested[i].items.length))) return plano;
+  const actions=emitted.flatMap(({items,verbo},i)=>{
     const needsTarget=requested[i].items.some(({index})=>!countSlots.has(index));
     const targetsMatch=!needsTarget || emitted.every((g,j)=>g.verbo!==verbo ||
       !!candidates[j] || g.items.length===requested[j].items.length);
     return candidates[i] && targetsMatch ? candidates[i] : items.map(item=>item.action);
   });
+  if(missingFinish) actions.push(finish.items[0].action);
+  return actions;
 }
 
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
-  const actions=casarContagens(reduzirAcoesIguais(plano,base,nums),frase,true,nums);
+  const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();

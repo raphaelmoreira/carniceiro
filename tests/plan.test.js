@@ -301,6 +301,68 @@ test('T6 collapses Nano’s expanded strides before repairing the ordinal and de
   ]);
 });
 
+test('T6 repairs captured bare strides followed by an invented destination before the jump',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  for(const [bareRuns,jump,finish] of [[7,'maximo','chegada'],[1,'alto','chegada'],[1,'alto','beirada'],[1,'maximo',null]]){
+    const response='correr\n'.repeat(bareRuns)+`correr beirada\npular ${jump}`+(finish ? '\ncorrer '+finish : '');
+    const via=t.parsePlano(response).map(t.daIA);
+    const plan=t.reconciliarPlano(via,phrase,t.parse(phrase));
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),[
+      ['correr','passos',8,null],['pular','imediato',null,null],['correr','alvo',null,'chegada']
+    ]);
+  }
+});
+
+test('mixed run repair preserves distinct modifiers, timed runs and non-ordinal limits',()=>{
+  for(const [phrase,beforeJump] of [
+    ['Corra e na oitava passada pule','correr\ncorrer forte beirada'],
+    ['Corra e na oitava passada pule','correr\ncorrer 1s'],
+    ['Corra e na oitava passada pule','correr\ncorrer 3p']
+  ]){
+    const via=t.parsePlano(beforeJump+'\npular').map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+  }
+  const phrase='Corra 8 passos e pule';
+  const via=t.parsePlano('correr\ncorrer beirada\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+    ['passos:8','alvo:beirada','imediato']);
+});
+
+test('T6 repairs captured bare strides followed by the correct counted run',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  const via=t.parsePlano('correr\n'.repeat(7)+'correr 8p\npular maximo\ncorrer beirada').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+    ['passos:8','imediato','alvo:chegada']);
+});
+
+test('mixed run repair preserves a destination explicitly named in a merged ordinal clause',()=>{
+  const phrase='Corra até a beirada e agora corra e na oitava passada pule';
+  const via=t.parsePlano('correr\ncorrer beirada\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
+test('a destination requested only after the jump cannot protect an extra pre-jump run',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  for(const finish of ['','\ncorrer beirada']){
+    const via=t.parsePlano('correr\ncorrer chegada\npular alto'+finish).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+      ['passos:8','imediato','alvo:chegada']);
+  }
+});
+
+test('a pre-jump destination remains explicit across a comma',()=>{
+  const phrase='Até a beirada, corre e na oitava passada pula alto, depois corre até a chegada';
+  const via=t.parsePlano('correr\ncorrer beirada\npular alto\ncorrer chegada').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
+test('mixed run repair preserves the counted run when the ordinal slot has an explicit timer',()=>{
+  const phrase='Corra por 2 segundos e na oitava passada pule';
+  const via=t.parsePlano('correr\ncorrer 8p\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+    ['tempo:2s','passos:8','imediato']);
+});
+
 test('duplicate repair preserves every run requested by the player',()=>{
   const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
   const base=t.parse(phrase);
