@@ -358,7 +358,8 @@ const RE_CONTAGEM = new RegExp(
 
 function contagensDaFrase(f){
   const out = [];
-  const text=norm(f).replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  const normalized=norm(f);
+  const text=normalized.replace(RE_PROPOSITO,match=>' '.repeat(match.length));
   for(const m of text.matchAll(RE_CONTAGEM)){
     const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
@@ -381,8 +382,11 @@ function contagensDaFrase(f){
       if(tipo==='rep:cambalhota') verbo='cambalhota';
       const clause=prefix.slice(last);
       const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
-      const sourceIndex=parse(norm(f).slice(0,m.index+m[0].length)).plano.length-1;
-      out.push({n,tipo,verbo,intensidade,sourceIndex});
+      const end=m.index+m[0].length;
+      const sourceIndex=parse(normalized.slice(0,end)).plano.length-1;
+      const localClause=splitClauses(text.slice(0,end).replace(/(\d),(\d)/g,'$1.$2')).at(-1);
+      const localVerb=RE_VERBO.some(([re,v])=>v===verbo && re.test(localClause));
+      out.push({n,tipo,verbo,intensidade,sourceIndex,localVerb});
     }
   }
   return out;
@@ -442,7 +446,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
     const steps=new Map();
     for(const c of nums){
-      if(c.tipo!=='passos' || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
+      if(c.tipo!=='passos' || !c.localVerb || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
       if(source[c.sourceIndex]?.verbo!==c.verbo ||
          source.filter(a=>a.verbo===c.verbo).length!==1 ||
          plano.filter(a=>a.verbo===c.verbo).length!==1) continue;

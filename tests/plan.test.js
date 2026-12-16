@@ -143,6 +143,18 @@ test('step repair does not guess between multiple model runs when structures dif
   assert.deepEqual(t.casarContagens(via,phrase),original);
 });
 
+test('step repair does not give an unrecognized walk command’s steps to the preceding run',()=>{
+  for(const [phrase,modelRun,expectedRun] of [
+    ['Corra 3 passos, dê 8 passos','3p',['passos',3]],
+    ['Corra 3 passos, dê 8 passos','1s',['passos',3]],
+    ['Corra, dê 8 passos','1s',['tempo',1]]
+  ]){
+    const via=t.parsePlano(`correr ${modelRun}\nandar 8p`).map(t.daIA);
+    const p=t.casarContagens(via,phrase);
+    assert.deepEqual(p.map(a=>[a.ate_tipo,a.ate_quantidade]),[expectedRun,['passos',8]]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
