@@ -55,3 +55,11 @@ test('fallback applies explicit repetitions and numbers before final validation'
   assert.deepEqual(result.plano.map(a=>a.verbo),['pular','pular','pular']);
   assert.throws(()=>t.compileDeterministic('pula 13 vezes'));
 });
+
+test('a stop duration cannot replace the preceding run destination',()=>{
+  const p=t.compileDeterministic('corre até chegada, pare por 2 segundos').plano;
+  assert.equal(p[0].ate_tipo,'alvo');
+  assert.equal(p[0].ate_alvo,'chegada');
+  assert.equal(p[1].ate_tipo,'tempo');
+  assert.equal(p[1].ate_quantidade,2);
+});

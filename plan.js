@@ -358,12 +358,22 @@ function contagensDaFrase(f){
     else if(/^cambalhota|^pirueta|^mortal/.test(u)) tipo = 'rep:cambalhota';
     else if(/^pulo|^salto/.test(u))          tipo = 'rep:pular';
     else                                     tipo = 'rep:*';
-    if(n > 0) out.push({n, tipo});
+    if(n > 0){
+      // Bind a number to the verb the player attached it to, not merely to
+      // the first compatible action emitted by the model.
+      const prefix=norm(f).slice(0,m.index);
+      let verbo=null,last=-1;
+      for(const [re,v] of RE_VERBO)
+        for(const match of prefix.matchAll(new RegExp(re.source,'g')))
+          if(match.index>last){last=match.index;verbo=v;}
+      out.push({n,tipo,verbo});
+    }
   }
   return out;
 }
 
 function combina(a, c){
+  if(c.verbo && c.verbo!==a.verbo) return false;
   if(c.tipo.startsWith('rep:')){
     if(!IMPULSIVOS.has(a.verbo)) return false;
     return c.tipo === 'rep:*' || c.tipo === 'rep:' + a.verbo;
