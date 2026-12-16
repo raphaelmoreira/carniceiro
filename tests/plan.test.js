@@ -101,3 +101,10 @@ test('model repetition correction consumes only the current source group, includ
   const surplus=t.parsePlano('pular\npular\npular\npular').map(t.daIA);
   assert.equal(t.normalizePlan(t.casarContagens(surplus,'Pule 3 vezes')).length,3);
 });
+
+test('discarded purpose text cannot override an explicit later jump count',()=>{
+  const phrase='Corra para não dar 2 pulos, depois pule 1 vez';
+  assert.equal(t.compileDeterministic(phrase).plano.filter(a=>a.verbo==='pular').length,1);
+  const via=t.parsePlano('correr\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).filter(a=>a.verbo==='pular').length,1);
+});

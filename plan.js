@@ -348,7 +348,8 @@ const RE_CONTAGEM = new RegExp(
 
 function contagensDaFrase(f){
   const out = [];
-  for(const m of norm(f).matchAll(RE_CONTAGEM)){
+  const text=norm(f).replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  for(const m of text.matchAll(RE_CONTAGEM)){
     const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
     let tipo;
@@ -361,7 +362,7 @@ function contagensDaFrase(f){
     if(n > 0){
       // Bind a number to the verb the player attached it to, not merely to
       // the first compatible action emitted by the model.
-      const prefix=norm(f).slice(0,m.index);
+      const prefix=text.slice(0,m.index);
       let verbo=null,last=-1;
       for(const [re,v] of RE_VERBO)
         for(const match of prefix.matchAll(new RegExp(re.source,'g')))
