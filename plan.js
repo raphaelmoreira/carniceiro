@@ -371,7 +371,8 @@ function contagensDaFrase(f){
       if(tipo==='rep:cambalhota') verbo='cambalhota';
       const clause=prefix.slice(last);
       const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
-      out.push({n,tipo,verbo,intensidade});
+      const sourceIndex=parse(text.slice(0,m.index+m[0].length)).plano.length-1;
+      out.push({n,tipo,verbo,intensidade,sourceIndex});
     }
   }
   return out;
@@ -389,47 +390,74 @@ function combina(a, c){
 }
 
 function casarContagens(plano, frase, collapseRepetitions=true){
-  const nums = contagensDaFrase(frase);
-  if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error("Contagens podem ter até 60 unidades");
+  const nums=contagensDaFrase(frase);
+  if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
-  let k = 0;
-  for(let i = 0; i < plano.length && k < nums.length; i++){
-    const a = plano[i], c = nums[k];
-    if(!combina(a, c)) continue;
+  const source=parse(frase).plano;
 
+  const applyCount=(a,c)=>{
     if(c.tipo.startsWith('rep:')){
-      let fim = i;
-      while(collapseRepetitions && fim + 1 < plano.length && plano[fim+1].verbo === a.verbo
-            && plano[fim+1].intensidade===a.intensidade && plano[fim+1].equilibrio===a.equilibrio
-            && (plano[fim+1].repetir || 1) === 1) fim++;
-      // Only consecutive source repetition counts share this emitted group.
-      // A run count between two jumps is a boundary, not another reservation.
-      let reserve=0;
-      for(const next of nums.slice(k+1)){
-        if(!next.tipo.startsWith('rep:') || next.verbo!==a.verbo ||
-           next.intensidade!==a.intensidade) break;
-        reserve++;
-      }
-      const emitted=fim-i+1;
-      const consume=reserve ? Math.min(c.n,Math.max(1,emitted-reserve)) : emitted;
-      fim=i+consume-1;
-      const emitidas = fim - i + 1;
-      const alvo = Math.min(60, c.n);
-      if(emitidas !== alvo) a.corrigida = `você disse ${c.n} ${a.verbo}s; a IA pôs ${emitidas}`;
-      a.repetir = alvo;
-      if(emitidas > 1) plano.splice(i + 1, emitidas - 1);
-    }else{
-      const tipo = a.verbo === 'rastejar' && c.tipo === 'passos' ? 'bracadas'
-                 : (a.verbo === 'correr' || a.verbo === 'andar') && c.tipo === 'bracadas' ? 'passos'
-                 : c.tipo;
-      if(!(a.ate_tipo === tipo && a.ate_quantidade === c.n)){
-        a.corrigida = `você disse ${c.n} ${c.tipo}; a IA pôs ${descAte(a)}`;
-        a.ate_tipo = tipo; a.ate_quantidade = c.n; a.ate_alvo = null;
-      }
+      a.repetir=c.n;
+      return a;
     }
-    k++;
+    const tipo=a.verbo==='rastejar' && c.tipo==='passos' ? 'bracadas'
+      : (a.verbo==='correr'||a.verbo==='andar') && c.tipo==='bracadas' ? 'passos' : c.tipo;
+    if(a.ate_tipo!==tipo || a.ate_quantidade!==c.n)
+      a.corrigida='contagem explícita: '+c.n+' '+c.tipo;
+    a.ate_tipo=tipo;a.ate_quantidade=c.n;a.ate_alvo=null;
+    return a;
+  };
+  if(!collapseRepetitions){
+    // The fallback already has source-order slots: never merge them.
+    for(const c of nums){
+      const a=plano[c.sourceIndex];
+      if(a && combina(a,c)) applyCount(a,c);
+    }
+    return plano;
   }
-  return plano;
+
+  const groups=actions=>{
+    const out=[];
+    actions.forEach((action,index)=>{
+      const previous=out.at(-1);
+      if(previous?.verbo===action.verbo) previous.items.push({action,index});
+      else out.push({verbo:action.verbo,items:[{action,index}]});
+    });
+    return out;
+  };
+  const sourceGroups=groups(source),out=[];
+  let cursor=0;
+  for(const emitted of groups(plano)){
+    const match=sourceGroups.findIndex((group,index)=>index>=cursor && group.verbo===emitted.verbo);
+    if(match<0){out.push(...emitted.items.map(x=>x.action));continue;}
+    cursor=match+1;
+    const requested=sourceGroups[match];
+    const counts=nums.filter(c=>requested.items.some(item=>item.index===c.sourceIndex));
+    if(IMPULSIVOS.has(emitted.verbo) && counts.some(c=>c.tipo.startsWith('rep:'))){
+      // Reconcile a whole consecutive impulse group against source slots.
+      // Explicit counts and separate uncounted orders both retain their place;
+      // surplus model lines are consumed, not left behind as extra jumps.
+      let expandedOffset=0;
+      requested.items.forEach((item,slot)=>{
+        const count=counts.find(c=>c.sourceIndex===item.index && combina(item.action,c));
+        const templateIndex=emitted.items.length===requested.items.length ? slot
+          : Math.min(expandedOffset,emitted.items.length-1);
+        const a={...emitted.items[templateIndex].action,repetir:count?.n || 1};
+        if(count) a.corrigida='repetições explícitas: '+count.n;
+        out.push(a);
+        expandedOffset+=a.repetir;
+      });
+    }else{
+      const actions=emitted.items.map(x=>({...x.action}));
+      for(const c of counts){
+        const slot=requested.items.findIndex(item=>item.index===c.sourceIndex);
+        const a=actions[Math.min(slot,actions.length-1)];
+        if(a && combina(a,c)) applyCount(a,c);
+      }
+      out.push(...actions);
+    }
+  }
+  return out;
 }
 
 function descAte(a){

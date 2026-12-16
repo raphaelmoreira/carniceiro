@@ -108,3 +108,15 @@ test('discarded purpose text cannot override an explicit later jump count',()=>{
   const via=t.parsePlano('correr\npular').map(t.daIA);
   assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).filter(a=>a.verbo==='pular').length,1);
 });
+
+test('counted and separate uncounted impulse orders keep source boundaries',()=>{
+  for(const [phrase,count] of [
+    ['Pule 2 vezes, depois pule',3],
+    ['Pule, depois pule 2 vezes',3],
+    ['Pule 2 vezes, pule, pule 3 vezes',6]
+  ]){
+    const via=t.parsePlano(Array(count).fill('pular').join('\n')).map(t.daIA);
+    assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,count);
+    assert.equal(t.compileDeterministic(phrase).plano.length,count);
+  }
+});
