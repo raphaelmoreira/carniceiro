@@ -306,8 +306,23 @@ test('duplicate repair preserves every run requested by the player',()=>{
   const base=t.parse(phrase);
   for(const n of [3,4]){
     const via=t.parsePlano('andar 8p\npular\n'+'correr\n'.repeat(n)).map(t.daIA);
-    assert.deepEqual(t.reconciliarPlano(via,phrase,base),via.slice(0,5));
+    assert.deepEqual(t.reconciliarPlano(via,phrase,base),via);
   }
+});
+
+test('duplicate repair does not remove a repeated action when there is no explicit repair',()=>{
+  const phrase='Corra e novamente corra, depois pule';
+  const via=t.parsePlano('correr\ncorrer\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
+test('duplicate repair only collapses for a target when its run can be matched',()=>{
+  const phrase='Corra até a chegada, pule, depois corra';
+  const base=t.parse(phrase);
+  const via=t.parsePlano('correr\ncorrer\npular\ncorrer').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,base).map(a=>a.ate_alvo),['chegada',null,null]);
+  const ambiguous=t.parsePlano('correr\ncorrer\npular\ncorrer forte\ncorrer').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(ambiguous,phrase,base),ambiguous);
 });
 
 test('duplicate repair leaves counts, targets, different modifiers and unmatched groups alone',()=>{

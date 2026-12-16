@@ -472,8 +472,7 @@ function gruposPorVerbo(actions){
   return out;
 }
 
-function casarContagens(plano, frase, collapseRepetitions=true){
-  const nums=contagensDaFrase(frase);
+function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDaFrase(frase)){
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
   const source=parse(frase).plano;
@@ -568,21 +567,33 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   return out;
 }
 
-function reduzirAcoesIguais(plano, source){
+function reduzirAcoesIguais(plano, base, nums){
+  const source=base.plano;
   const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
   if(requested.length!==emitted.length || emitted.some((g,i)=>g.verbo!==requested[i].verbo)) return plano;
-  return emitted.flatMap(({items},i)=>{
+  const countSlots=new Set(nums.filter(c=>!c.tipo.startsWith('rep:') &&
+    source[c.sourceIndex] && combina(source[c.sourceIndex],c)).map(c=>c.sourceIndex));
+  const targetSlots=new Set(base.alvosExplicitos);
+  const candidates=emitted.map(({items},i)=>{
     const actions=items.map(item=>item.action);
-    const limit=requested[i].items.length, first=actions[0];
-    if(actions.length<=limit || first.ate_tipo!=='sempre' ||
-       first.ate_quantidade!=null || first.ate_alvo!=null || first.repetir!==1) return actions;
+    const slots=requested[i].items, first=actions[0];
+    if(actions.length<=slots.length || first.ate_tipo!=='sempre' ||
+       first.ate_quantidade!=null || first.ate_alvo!=null || first.repetir!==1 ||
+       !slots.every(({index})=>countSlots.has(index) || targetSlots.has(index))) return null;
     const fields=Object.entries(first);
-    return actions.every(a=>fields.every(([k,v])=>a[k]===v)) ? actions.slice(0,limit) : actions;
+    return actions.every(a=>fields.every(([k,v])=>a[k]===v)) ? actions.slice(0,slots.length) : null;
+  });
+  return emitted.flatMap(({items,verbo},i)=>{
+    const needsTarget=requested[i].items.some(({index})=>!countSlots.has(index));
+    const targetsMatch=!needsTarget || emitted.every((g,j)=>g.verbo!==verbo ||
+      !!candidates[j] || g.items.length===requested[j].items.length);
+    return candidates[i] && targetsMatch ? candidates[i] : items.map(item=>item.action);
   });
 }
 
 function reconciliarPlano(plano, frase, base){
-  const actions=casarContagens(reduzirAcoesIguais(plano,base.plano),frase);
+  const nums=contagensDaFrase(frase);
+  const actions=casarContagens(reduzirAcoesIguais(plano,base,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();
