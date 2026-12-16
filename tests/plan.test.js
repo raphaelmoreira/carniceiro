@@ -267,6 +267,16 @@ test('step repair cannot replace an explicitly timed run',()=>{
   }
 });
 
+test('explicit targets repair only an unambiguous matching action',()=>{
+  const reconcile=(phrase,text)=>t.reconciliarPlano(t.parsePlano(text).map(t.daIA),phrase,t.parse(phrase));
+  const [explicit]=reconcile('Corra até a chegada','correr 3p');
+  assert.deepEqual([explicit.ate_tipo,explicit.ate_quantidade,explicit.ate_alvo],['alvo',null,'chegada']);
+  const ambiguous=reconcile('Corra e corra até a chegada','correr beirada');
+  assert.equal(ambiguous[0].ate_alvo,'beirada');
+  const [incidental]=reconcile('Corra perto da chegada','correr 3p');
+  assert.deepEqual([incidental.ate_tipo,incidental.ate_quantidade],['passos',3]);
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
