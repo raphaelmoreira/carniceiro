@@ -145,9 +145,10 @@ const RE_EQ = [
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
+const RE_CLAUSE_BREAK = /[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
 
 function splitClauses(t){
-  return t.split(/[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
+  return t.split(RE_CLAUSE_BREAK)
           .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
             const parts=cl.split(/\be\s+/),out=[];
             for(const part of parts){
@@ -347,19 +348,45 @@ function expandirImpulsos(plano){
 }
 
 // A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
-// um alvo no lugar. Regex é confiável justamente nisso. Então os números vêm do
-// texto cru e sobrescrevem o que o modelo disse, na ordem em que aparecem.
+// um alvo no lugar. Reconciliamos as contagens com o texto cru, sem substituir
+// condições de passos que o modelo já declarou.
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
   'gi');
+const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source + '|\\be\\s+');
+const RE_COUNT_ONLY_PREFIX = /^(?:(?:so|somente|apenas|por|durante|exatamente)\b\s*)*$/;
+
+function findCountVerb(text, last=true){
+  let result=null;
+  for(const [re,verbo] of RE_VERBO)
+    for(const match of text.matchAll(new RegExp(re.source,'g')))
+      if(!result || (last ? match.index>result.index : match.index<result.index))
+        result={verbo,index:match.index,end:match.index+match[0].length};
+  return result;
+}
+
+function stepCountContext(text,start,end){
+  const clauses=text.slice(0,start).split(RE_STEP_CLAUSE_BREAK);
+  const before=clauses.at(-1).trim();
+  const leading=findCountVerb(before);
+  if(leading) return {verbo:leading.verbo,end};
+
+  const after=text.slice(end).split(RE_STEP_CLAUSE_BREAK,1)[0];
+  const trailing=findCountVerb(after,false);
+  if(trailing) return {verbo:trailing.verbo,end:end+trailing.end};
+
+  const previous=RE_COUNT_ONLY_PREFIX.test(before) && findCountVerb(clauses.at(-2) || '');
+  return {verbo:previous?.verbo ?? null,end};
+}
 
 function contagensDaFrase(f){
   const out = [];
   const normalized=norm(f);
   const text=normalized.replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  const stepText=text.replace(/(\d),(\d)/g,'$1.$2');
   for(const m of text.matchAll(RE_CONTAGEM)){
     const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
@@ -373,23 +400,17 @@ function contagensDaFrase(f){
     if(n > 0){
       // Bind a number to the verb the player attached it to, not merely to
       // the first compatible action emitted by the model.
-      const prefix=text.slice(0,m.index);
-      let verbo=null,last=-1;
-      for(const [re,v] of RE_VERBO)
-        for(const match of prefix.matchAll(new RegExp(re.source,'g')))
-          if(match.index>last){last=match.index;verbo=v;}
-      if(tipo==='rep:pular') verbo='pular';
-      if(tipo==='rep:cambalhota') verbo='cambalhota';
-      const clause=prefix.slice(last);
-      const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
       const end=m.index+m[0].length;
+      if(tipo==='passos'){
+        const context=stepCountContext(stepText,m.index,end);
+        const sourceIndex=context.verbo ? parse(normalized.slice(0,context.end)).plano.length-1 : -1;
+        out.push({n,tipo,verbo:context.verbo,sourceIndex});
+        continue;
+      }
+      const verbo=tipo==='rep:pular' ? 'pular' : tipo==='rep:cambalhota' ? 'cambalhota'
+        : findCountVerb(text.slice(0,m.index))?.verbo ?? null;
       const sourceIndex=parse(normalized.slice(0,end)).plano.length-1;
-      const clauses=splitClauses(text.slice(0,end).replace(/(\d),(\d)/g,'$1.$2'));
-      const clausePrefix=clauses.at(-1).slice(0,-m[0].length).trim();
-      const countOnly=/^(?:(?:so|somente|apenas|por|durante|exatamente)\b\s*)*$/.test(clausePrefix);
-      const verbClause=countOnly ? clauses.at(-2) : clausePrefix;
-      const localVerb=!!verbClause && RE_VERBO.some(([re,v])=>v===verbo && re.test(verbClause));
-      out.push({n,tipo,verbo,intensidade,sourceIndex,localVerb});
+      out.push({n,tipo,verbo,sourceIndex});
     }
   }
   return out;
@@ -413,6 +434,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   const source=parse(frase).plano;
 
   const applyCount=(a,c)=>{
+    if(collapseRepetitions && a.ate_tipo==='passos') return a;
     if(c.tipo.startsWith('rep:')){
       a.repetir=c.n;
       return a;
@@ -449,7 +471,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
     const steps=new Map();
     for(const c of nums){
-      if(c.tipo!=='passos' || !c.localVerb || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
+      if(c.tipo!=='passos' || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
       if(source[c.sourceIndex]?.verbo!==c.verbo ||
          source.filter(a=>a.verbo===c.verbo).length!==1 ||
          plano.filter(a=>a.verbo===c.verbo).length!==1) continue;

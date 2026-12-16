@@ -164,6 +164,21 @@ test('step repair accepts a count-only phrase after a comma when model actions d
   ]);
 });
 
+test('a verb after a step count owns it without overwriting model step limits',()=>{
+  const phrase='Corra 3 passos, 8 passos caminhando';
+  for(const [transport,runSteps] of [
+    ['correr 3p\nandar 8p',3],
+    ['correr 1s\nandar 1s',3],
+    ['correr 2p\nandar 1s',2]
+  ]){
+    const via=t.parsePlano(transport).map(t.daIA);
+    const p=t.casarContagens(via,phrase);
+    assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+      ['correr','passos',runSteps],['andar','passos',8]
+    ]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
