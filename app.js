@@ -80,6 +80,7 @@ async function checkModel(){
 // o download só dispara num create() com ativação do usuário — daí o botão
 async function baixarModelo(){
   if(downloadEmCurso) return;
+  $('modelNotice').textContent='';
   if(!modelAPI() || !['downloadable','downloading'].includes(modelStatus)){
     await checkModel();
     return;
@@ -102,6 +103,7 @@ async function baixarModelo(){
   finally{ downloadEmCurso = false; }
   await checkModel();
   if(erro){
+    $('modelNotice').textContent='Não foi possível preparar a IA local. Você pode continuar jogando sem ela.';
     $('mout').style.display = '';
     $('mout').textContent = erro + '\nO jogo continua disponível sem IA.';
     $('backdrop').classList.add('on');
@@ -237,7 +239,7 @@ async function compile(frase){
 
 
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
-const css = getComputedStyle(document.documentElement);
+const css = getComputedStyle(document.body);
 const col = n => css.getPropertyValue(n).trim();
 
 let camX = 0;
@@ -258,18 +260,21 @@ function draw(){
   const x0g = Math.floor(camX/20)*20, x1g = camX + w;
   for(let x=x0g;x<=x1g;x+=20){ g.moveTo(x,0); g.lineTo(x,h); }
   for(let y=0;y<=h;y+=20){ g.moveTo(camX,y); g.lineTo(x1g,y); }
-  if(blueprint) g.stroke();
+  g.stroke();
 
   const G2 = GROUND/S;
 
   // zonas nomeadas
-  g.font = '9px "IBM Plex Mono", monospace';
-  for(const n of (blueprint ? Object.keys(ZONES) : ['chegada'])){
+  const sceneWidth = $('cv').clientWidth || W;
+  const labelSize = blueprint ? 9 : Math.max(9, 11*W/sceneWidth/S);
+  g.font = labelSize+'px "IBM Plex Mono", monospace';
+  for(const n of Object.keys(ZONES)){
     const z = ZONES[n];
-    g.fillStyle = 'rgba(31,73,199,.09)';
+    g.fillStyle = col('--zone');
     g.fillRect(z.x0/S, G2-56, (z.x1-z.x0)/S, 56);
     g.fillStyle = col('--trace');
-    g.fillText(n, z.x0/S+2, G2-60);
+    const labelWidth = g.measureText(n)?.width || 0;
+    g.fillText(n, Math.max(camX+2, Math.min(z.x0/S+2, camX+w-labelWidth-3)), G2-60);
   }
 
   // solo com o vão do buraco
@@ -306,7 +311,7 @@ function draw(){
   // blocos a meia altura
   for(const o of OBSTACULOS.filter(o => o.tipo === 'teto')){
     const a = o.x0/S, b = o.x1/S, base = (GROUND - o.vao)/S;
-    g.fillStyle = 'rgba(20,23,19,.10)';
+    g.fillStyle = col('--obstacle');
     g.fillRect(a, 0, b-a, base);
     g.strokeStyle = col('--rule'); g.lineWidth = 1.4;
     g.beginPath(); g.moveTo(a, 0); g.lineTo(a, base); g.lineTo(b, base); g.lineTo(b, 0); g.stroke();
@@ -317,8 +322,8 @@ function draw(){
   }
 
   // rastro do quadril
-  if(blueprint && trace.length>1){
-    g.strokeStyle = col('--trace'); g.lineWidth = .9; g.globalAlpha = .55;
+  if(trace.length>1){
+    g.strokeStyle = col('--trace'); g.lineWidth = blueprint ? .9 : Math.max(.9, W/sceneWidth/S); g.globalAlpha = .55;
     g.beginPath();
     g.moveTo(trace[0][0]/S, trace[0][1]/S);
     for(let i=1;i<trace.length;i++) g.lineTo(trace[i][0]/S, trace[i][1]/S);
@@ -369,6 +374,25 @@ function tick(now){
 }
 let lastDescartes = [], lastFonte = '—';
 
+// A mesma ação aceita pelo motor, sem a notação de diagnóstico.
+function playerAction(a){
+  const verbo = a.verbo==='cambalhota' ? 'Dar uma cambalhota'
+    : a.verbo[0].toUpperCase()+a.verbo.slice(1);
+  const intensidade = {fraco:'de leve', forte:'com força', maximo:'com força máxima'}[a.intensidade] || '';
+  const quantidade = Number(a.ate_quantidade).toLocaleString('pt-BR');
+  let condicao = '';
+  switch(a.ate_tipo){
+    case 'passos': condicao = 'por '+quantidade+(a.ate_quantidade===1 ? ' passo' : ' passos'); break;
+    case 'bracadas': condicao = 'por '+quantidade+(a.ate_quantidade===1 ? ' braçada' : ' braçadas'); break;
+    case 'tempo': condicao = 'por '+quantidade+(a.ate_quantidade===1 ? ' segundo' : ' segundos'); break;
+    case 'alvo': condicao = 'até “'+a.ate_alvo+'”'; break;
+    // O motor ainda pode preencher movimentos vagos quando entrarem em execução.
+    case 'sempre': break;
+  }
+  const equilibrio = {firme:'com cuidado', descuidado:'sem cuidado'}[a.equilibrio] || '';
+  return [verbo,intensidade,condicao,equilibrio].filter(Boolean).join(' ');
+}
+
 function renderPlan(){
   const ol = $('plan');
   if(!runner) lastPlanKey='';
@@ -379,12 +403,19 @@ function renderPlan(){
     $('discard').textContent='';
     return;
   }
-  const key=JSON.stringify([runner.i,runner.status,runner.plano,lastFonte,ultimoErroModelo,lastDescartes]);
+  const key=JSON.stringify([blueprint,running,verdict,runner.i,runner.status,runner.plano,lastFonte,ultimoErroModelo,lastDescartes]);
   if(key===lastPlanKey) return;
   lastPlanKey=key;
   ol.innerHTML = runner.plano.map((a,i)=>{
     const st = runner.status[i];
-    const cls = [i===runner.i && !runner.done ? 'active' : '', st==='ok'||st==='timeout' ? 'done' : '', st==='timeout' ? 'timeout' : ''].join(' ');
+    const atual = i===runner.i && !runner.done;
+    const cls = [atual && running ? 'active' : '', st==='ok'||st==='timeout' ? 'done' : '', st==='timeout' ? 'timeout' : ''].join(' ');
+    if(!blueprint){
+      const estado = st==='ok' ? 'Feito' : st==='timeout' ? 'Não completou' : st==='morte' ? 'Interrompido'
+        : atual ? (running ? 'Agora' : verdict.startsWith('chegou') ? 'Chegou' : verdict ? 'Interrompido' : '') : '';
+      return '<li class="'+cls+'"><span class="n">'+(i+1)+'</span><span class="body">'+escapeHTML(playerAction(a))+
+        '</span><span class="st">'+estado+'</span></li>';
+    }
     const pedido = a.equilibrio;
     const forcado = aplicarTeto(a.intensidade,'firme') !== 'firme' && a.intensidade==='maximo';
     const notas = [a.corrigida && `<span style="color:var(--alert)">↳ ${escapeHTML(a.corrigida)}</span>`,
@@ -412,6 +443,7 @@ function carregarFase(i){
   OBSTACULOS = FASES[i].obstaculos;
   ZONES      = FASES[i].zones;
   MANIFEST   = Object.keys(ZONES);
+  $('levelManifest').textContent=JSON.stringify(MANIFEST);
   ORCAMENTO  = wordBudget(FASES[i]);
   $('levelGoal').textContent=FASES[i].nome + ' · Chegue ao outro lado sem cair nos espinhos.';
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
@@ -442,7 +474,7 @@ $('run').addEventListener('click',async()=>{
     if(id!==requestId || level!==faseAtual) return;
     lastDescartes=result.descartes;lastFonte=result.fonte;
     resetLevel(result.plano);
-    if(!result.plano.length) $('inputFeedback').textContent='Não entendi a ordem. Tente “corre 8 passos, pula forte e corre até a chegada”.';
+    if(!result.plano.length) $('inputFeedback').textContent='Não entendi a ordem. Use verbos como correr, andar ou pular e diga quando trocar de movimento.';
     else $('inputFeedback').textContent='';
     renderPlan();
   }catch(e){
@@ -457,7 +489,7 @@ document.querySelectorAll('input[name=motor]').forEach(r =>
 $('ajuda').addEventListener('click', () => { $('backdrop').classList.add('on'); syncModal(); });
 $('mfechar').addEventListener('click', () => $('backdrop').classList.remove('on'));
 $('backdrop').addEventListener('click', e => { if(e.target === $('backdrop')) $('backdrop').classList.remove('on'); });
-$('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); $('mdiag').click(); });
+$('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); if(blueprint) await $('mdiag').click(); });
 $('baixar2').addEventListener('click', baixarModelo);
 $('mbench').addEventListener('click', async () => {
   const out = $('bench'); out.style.display = '';
@@ -544,8 +576,10 @@ $('mdiag').addEventListener('click', async () => {
 
 function syncModal(){
   const rot = MODEL_LABELS[modelStatus] || 'indisponível';
+  const detalhe = !blueprint && modelStatus==='error'
+    ? 'Não foi possível verificar a IA local. Você pode continuar jogando sem ela.' : modelDetail;
   $('mestado').textContent = 'estado: ' + rot;
-  $('mdica').textContent = modelDetail || (modelStatus === 'available'
+  $('mdica').textContent = detalhe || (modelStatus === 'available'
     ? 'Modelo pronto. Feche esta janela e narre um movimento.'
     : modelStatus === 'checking' ? 'Verificando a IA local…'
     : 'A API está disponível. Clique no botão para baixar ou acompanhar o download do modelo.');
@@ -554,7 +588,7 @@ function syncModal(){
     b.disabled = downloadEmCurso || !modelAPI() || !['downloadable','downloading'].includes(modelStatus);
     b.textContent = downloadEmCurso ? 'baixando…' : modelStatus === 'available' ? 'Modelo pronto'
       : modelStatus === 'downloading' ? 'Acompanhar download' : 'Baixar modelo';
-    b.title = b.disabled && !downloadEmCurso ? (modelDetail || rot) : '';
+    b.title = b.disabled && !downloadEmCurso ? (detalhe || rot) : '';
   }
 }
 // conta só palavras de verdade, não espaços nem pontuação solta
@@ -787,9 +821,12 @@ function setView(){
   document.body.dataset.mode=blueprint?'blueprint':'player';
   $('viewMode').textContent=blueprint?'Modo jogador':'Modo blueprint';
   $('viewMode').setAttribute('aria-pressed',String(blueprint));
+  $('planTitle').textContent=blueprint?'Plano compilado':'O que ele entendeu';
+  syncModal();
   const url=new URL(location.href);
   if(blueprint) url.searchParams.set('mode','blueprint'); else url.searchParams.delete('mode');
   history.replaceState(null,'',url);
+  renderPlan();
 }
 $('viewMode').addEventListener('click',()=>{blueprint=!blueprint;setView();});
 $('example').addEventListener('click',()=>{

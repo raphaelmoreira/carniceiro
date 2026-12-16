@@ -32,7 +32,7 @@ function harness({api, edge = false, secure = true, policy, fastTimeout = false}
     navigator:{userAgent:edge ? 'Chrome/159.0.0.0 Edg/159.0.0.0' : 'Chrome/159.0.0.0', platform:'Linux'},
     location:{origin:'https://raphaelmoreira.github.io'},
     document:{featurePolicy:policy, querySelectorAll:() => [], querySelector:() => ({value:'auto'})},
-    MANIFEST:['chegada'], ultimoErroModelo:null, ultimaLatencia:0, latencias:[]
+    MANIFEST:['chegada'], ultimoErroModelo:null, ultimaLatencia:0, latencias:[], blueprint:true
   });
   vm.runInContext('self = window = top = globalThis;', ctx);
   vm.runInContext(compiler + controls + '\nglobalThis.parsePlano=parsePlano;', ctx);
@@ -143,6 +143,21 @@ test('download failure releases both controls and shows a readable error', async
   assert.equal(h.$('baixar2').disabled, false);
   assert.match(h.$('mout').textContent, /NotAllowedError/);
   assert.match(h.$('mout').textContent, /continua disponível sem IA/);
+  assert.match(h.$('modelNotice').textContent, /continuar jogando sem ela/);
+});
+
+test('player model help keeps raw errors and automatic diagnostics in blueprint', async () => {
+  const h = harness({api:{create:async () => ({}), availability:async () => { throw Error('NotAllowedError: technical detail'); }}});
+  h.ctx.blueprint=false;
+  await h.$('mrever').click();
+  assert.match(h.$('mdica').textContent, /continuar jogando sem ela/);
+  assert.doesNotMatch(h.$('mdica').textContent, /NotAllowedError/);
+  assert.doesNotMatch(h.$('baixar2').title, /NotAllowedError/);
+  assert.equal(h.$('mout').textContent,'');
+  h.ctx.blueprint=true;
+  await h.$('mrever').click();
+  assert.match(h.$('mdica').textContent, /NotAllowedError/);
+  assert.match(h.$('mout').textContent, /NotAllowedError/);
 });
 
 for(const edge of [false, true]){

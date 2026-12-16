@@ -18,7 +18,6 @@ test('app boots without AI, executes the shared engine, and switching views pres
     getContext(){return new Proxy({},{get:()=>()=>{}});}
   });
   const get=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id);};
-  get('frase').value=levels.FASES[0].example;
   const document={
     hidden:false,body:{dataset:{}},documentElement:{},
     getElementById:get,querySelectorAll:()=>[],
@@ -37,22 +36,44 @@ test('app boots without AI, executes the shared engine, and switching views pres
   const source=readFileSync(new URL('../app.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
   vm.runInContext(source,ctx);
   assert.equal(document.body.dataset.mode,'player');
+  assert.equal(get('run').disabled,true);
+  assert.equal(get('planTitle').textContent,'O que ele entendeu');
+  get('frase').value=levels.FASES[0].example;
+  get('frase').events.input();
   await get('run').events.click();
+  assert.match(get('plan').innerHTML,/Correr por 8 passos/);
+  assert.doesNotMatch(get('plan').innerHTML,/passos:8/);
   const before=vm.runInContext('simulation',ctx);
   get('viewMode').events.click();
   assert.equal(document.body.dataset.mode,'blueprint');
   assert.equal(vm.runInContext('simulation',ctx),before);
+  assert.equal(get('planTitle').textContent,'Plano compilado');
+  assert.match(get('plan').innerHTML,/passos:8/);
   const frame=frames.shift();
   for(let n=0;n<=400;n++)frame(n*1000/60);
   assert.match(get('hVerdict').textContent,/^chegou/);
   assert.ok(get('plan').innerHTML.includes('correr'));
+  get('viewMode').events.click();
+  assert.equal(vm.runInContext('simulation',ctx),before);
+  assert.match(get('plan').innerHTML,/Correr por 8 passos/);
+  assert.doesNotMatch(get('plan').innerHTML,/passos:8|Agora/);
   get('reset').events.click();
   assert.equal(get('src').textContent,'—');
   assert.equal(get('erro').textContent,'');
-  get('viewMode').events.click();
   assert.equal(document.body.dataset.mode,'player');
+  get('frase').value='abacaxi';
+  await get('run').events.click();
+  assert.match(get('inputFeedback').textContent,/Não entendi/);
+  assert.doesNotMatch(get('inputFeedback').textContent,/8 passos/);
+  // A queued vague movement gets its limit only when the engine starts it.
+  get('frase').value='Corre 8 passos, anda e pula';
+  await get('run').events.click();
+  assert.equal(vm.runInContext('runner.plano[1].ate_tipo',ctx),'sempre');
+  assert.match(get('plan').innerHTML,/Andar/);
+  assert.doesNotMatch(get('plan').innerHTML,/Andar até a tentativa terminar/);
   get('fase').events.change({target:{value:'1'}});
   assert.equal(vm.runInContext('simulation.levelId',ctx),'vao-bloco');
+  assert.equal(get('levelManifest').textContent,JSON.stringify(Object.keys(levels.FASES[1].zones)));
   get('example').events.click();
   assert.equal(get('frase').value,levels.FASES[1].example);
 });
