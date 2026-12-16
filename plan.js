@@ -129,10 +129,10 @@ const RE_VERBO = [
   [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
   [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
-  [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\bfic(a|ar) parad/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
-];
+].map(([re,verbo])=>[new RegExp('(?<!\\b(?:nao|sem) )(?:'+re.source+')'),verbo]);
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão

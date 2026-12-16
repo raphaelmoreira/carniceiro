@@ -321,6 +321,16 @@ test('Edge rejects an unrelated first plan and caches only the successful retry 
   assert.deepEqual(prompts,[phrase,phrase,phrase.toUpperCase()]);
 });
 
+test('Edge accepts a model pause when jumping is explicitly negated',async()=>{
+  const h=harness({edge:true, api:{availability:async()=>'available',create:async()=>({
+    prompt:async()=> 'parar 2s',destroy(){}
+  })}});
+  const result=await h.ctx.compile('Espere por 2 segundos sem pular');
+  assert.match(result.fonte,/^IA local do Edge/);
+  assert.equal(h.ctx.ultimoErroModelo,null);
+  assert.deepEqual(Array.from(result.plano,a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['parar','tempo',2]]);
+});
+
 test('session status updates preserve its blueprint-only visibility',()=>{
   const h=harness();
   h.ctx.pintaSessao();

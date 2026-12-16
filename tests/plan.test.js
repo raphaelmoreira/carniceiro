@@ -64,6 +64,14 @@ test('a stop duration cannot replace the preceding run destination',()=>{
   assert.equal(p[1].ate_quantidade,2);
 });
 
+test('a negated movement is not an action in the deterministic plan',()=>{
+  for(const phrase of ['Espere por 2 segundos sem pular','Não pule, espere por 2 segundos']){
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['parar','tempo',2]]);
+  }
+  assert.deepEqual(t.compileDeterministic('Corre sem parar').plano.map(a=>a.verbo),['correr']);
+});
+
 test('adjacent repeated jump orders retain each count and intensity',()=>{
   for(const second of ['forte','leve']){
     const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
