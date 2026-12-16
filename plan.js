@@ -557,6 +557,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
     }else{
       const actions=emitted.items.map(x=>({...x.action}));
       for(const c of counts){
+        if(c.ordinal && requested.items.length!==actions.length) continue;
         const slot=requested.items.findIndex(item=>item.index===c.sourceIndex);
         const a=actions[Math.min(slot,actions.length-1)];
         if(a && combina(a,c)) applyCount(a,c);

@@ -274,6 +274,14 @@ test('a first-stride posture cue is not a running limit',()=>{
   assert.deepEqual([a.ate_tipo,a.ate_quantidade],['passos',8]);
 });
 
+test('a merged run cannot borrow the omitted run’s step ordinal',()=>{
+  for(const phrase of ['Corra. Corra e na oitava passada pule','Corra na oitava passada, pule']){
+    const response=phrase.startsWith('Corra.') ? 'correr 3p\npular' : 'correr 3p\ncorrer 4p\npular';
+    const via=t.parsePlano(response).map(t.daIA);
+    assert.deepEqual(t.casarContagens(via,phrase),via);
+  }
+});
+
 test('explicit targets repair only an unambiguous matching action',()=>{
   const reconcile=(phrase,text)=>t.reconciliarPlano(t.parsePlano(text).map(t.daIA),phrase,t.parse(phrase));
   const [explicit]=reconcile('Corra até a chegada','correr 3p');
