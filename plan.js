@@ -269,6 +269,7 @@ function parse(frase){
     // rastejando, `passos` só correndo ou andando. No verbo errado, deadlock.
     const compat = v => ate_tipo==='bracadas' ? v==='rastejar'
                       : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
+                      : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
                       : !IMPULSIVOS.has(v);
     let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);

@@ -72,6 +72,13 @@ test('a negated movement is not an action in the deterministic plan',()=>{
   assert.deepEqual(t.compileDeterministic('Corre sem parar').plano.map(a=>a.verbo),['correr']);
 });
 
+test('waiting after a walk does not take the destination from the walk',()=>{
+  const {plano}=t.compileDeterministic('Ande até a beirada e espere');
+  assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[
+    ['andar','alvo','beirada'],['parar','tempo',null]
+  ]);
+});
+
 test('adjacent repeated jump orders retain each count and intensity',()=>{
   for(const second of ['forte','leve']){
     const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
