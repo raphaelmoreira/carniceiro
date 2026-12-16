@@ -1902,7 +1902,9 @@ async function iniciarVoz(){
     return;
   }
   if(modoVoz.precisaBaixar){
-    if(!await baixarPacoteVoz(modoVoz.lang)) return;
+    if(await baixarPacoteVoz(modoVoz.lang))
+      $('voz').textContent = 'Pacote de voz instalado. Clique em Falar quando quiser começar.';
+    return;
   }
 
   rec = new Rec();

@@ -84,6 +84,8 @@ for(const [name, install, message] of [
     assert.match(h.$('voz').textContent, message);
     await h.ctx.iniciarVoz();
     assert.equal(h.calls.install, 2);
+    assert.equal(h.calls.start, 0);
+    await h.ctx.iniciarVoz();
     assert.equal(h.calls.start, 1);
     assert.equal(h.timers.size, 0);
   });
@@ -96,6 +98,25 @@ test('missing speech installer fails readably without starting a timer or recogn
   assert.equal(h.calls.start, 0);
   assert.equal(h.timers.size, 0);
   assert.equal(h.$('falar').disabled, false);
+});
+
+test('finishing installation preserves a draft and waits for another click before listening', async () => {
+  let finish;
+  const h = harness({install:() => new Promise(resolve => { finish = resolve; })});
+  const pending = h.ctx.iniciarVoz();
+  await new Promise(setImmediate);
+  assert.equal(h.$('vozDownload').hidden, false);
+  h.$('frase').value = 'correr oito passos e saltar';
+  finish(true);
+  await pending;
+  assert.equal(h.calls.start, 0);
+  assert.equal(h.$('frase').value, 'correr oito passos e saltar');
+  assert.equal(h.$('falar').disabled, false);
+  assert.equal(h.$('vozDownload').hidden, true);
+  assert.match(h.$('voz').textContent, /Clique em Falar/);
+  await h.ctx.iniciarVoz();
+  assert.equal(h.calls.start, 1);
+  assert.equal(h.calls.install, 1);
 });
 
 test('an installed language pack starts recognition without showing download progress', async () => {
