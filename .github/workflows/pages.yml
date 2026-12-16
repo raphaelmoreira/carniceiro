@@ -1,4 +1,4 @@
-name: Carniceiro · GitHub Pages
+name: One Prompt Man · GitHub Pages
 
 on:
   push:
@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html app.js engine.js clock.js plan.js levels.js .nojekyll _site/
+          cp -R assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

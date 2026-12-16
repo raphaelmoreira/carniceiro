@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+<title id="title">One Prompt Man</title><path fill="#1F49C7" d="M4 4h70l14 14v52H40L18 90V70H4z"/>
+<g fill="none" stroke="#F5F5EF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <path d="m17 23 9 7-9 7m0 10h10"/>
+ <circle cx="57" cy="24" r="6.5"/>
+ <path d="m53 36 9 15M39 42l14-6 18 3M62 51 51 64l-12-3m23-10 12 8 8-6"/>
+</g>
+<path d="M28 57h7m-13 8h9" fill="none" stroke="#F5F5EF" stroke-width="2" stroke-linecap="round" opacity=".55"/></svg>
