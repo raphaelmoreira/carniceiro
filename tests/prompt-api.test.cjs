@@ -147,7 +147,7 @@ test('download failure releases both controls and shows a readable error', async
 });
 
 test('player model help keeps raw errors and automatic diagnostics in blueprint', async () => {
-  const h = harness({api:{availability:async () => { throw Error('NotAllowedError: technical detail'); }}});
+  const h = harness({api:{create:async () => ({}), availability:async () => { throw Error('NotAllowedError: technical detail'); }}});
   h.ctx.blueprint=false;
   await h.$('mrever').click();
   assert.match(h.$('mdica').textContent, /continuar jogando sem ela/);
