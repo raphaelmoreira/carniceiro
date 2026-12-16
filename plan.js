@@ -366,6 +366,8 @@ function contagensDaFrase(f){
       for(const [re,v] of RE_VERBO)
         for(const match of prefix.matchAll(new RegExp(re.source,'g')))
           if(match.index>last){last=match.index;verbo=v;}
+      if(tipo==='rep:pular') verbo='pular';
+      if(tipo==='rep:cambalhota') verbo='cambalhota';
       const clause=prefix.slice(last);
       const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
       out.push({n,tipo,verbo,intensidade});

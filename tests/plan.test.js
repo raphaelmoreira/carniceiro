@@ -86,3 +86,9 @@ test('decimal seconds use both Portuguese comma and decimal point',()=>{
     assert.equal(t.normalizePlan(via)[0].ate_quantidade,2.5);
   }
 });
+
+test('noun-based repetitions bind to jumps rather than the preceding run',()=>{
+  const p=t.compileDeterministic('Corra 4 passos, dê 3 pulos').plano;
+  assert.deepEqual(p.map(a=>a.verbo),['correr','pular','pular','pular']);
+  assert.equal(p[0].ate_quantidade,4);
+});
