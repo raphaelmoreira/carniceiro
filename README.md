@@ -10,13 +10,13 @@ ragdoll com física determinística tenta executar — geralmente mal.
 
 Abra `index.html`. Não tem build, não tem dependência, não tem servidor.
 
-Para o reconhecimento de voz, sirva por HTTPS ou `http://localhost`:
+Para usar as APIs do navegador, prefira HTTPS ou `http://localhost`:
 
 ```
 python3 -m http.server 8080
 ```
 
-`file://` funciona para tudo menos voz.
+Abrir por `file://` não garante acesso à IA ou à voz.
 
 ## Publicação
 
@@ -28,8 +28,8 @@ Pull requests fazem a verificação e o empacotamento sem alterar o site públic
 
 Em **Settings → Pages**, a origem deve ser **GitHub Actions**.
 Não há backend, chaves de API ou build: o modelo continua rodando localmente
-no Chrome do jogador. Sem um modelo disponível, selecione **determinístico**
-no topo do jogo para experimentar.
+no navegador do jogador. Sem um modelo disponível, o modo automático usa o
+compilador determinístico. Também é possível selecionar **determinístico** no topo.
 
 ## Arquivos
 
@@ -49,12 +49,49 @@ node solve.js
 
 ## Requisitos de navegador
 
-O modelo local é o Gemini Nano, exposto pelo Prompt API do Chrome. Precisa de
-Chrome 148+ desktop, GPU com mais de 4 GB de VRAM ou 16 GB de RAM, e ~22 GB de
-disco livre para um modelo de ~4 GB.
+O jogo detecta a **Prompt API (`LanguageModel`)**, não apenas o nome ou a versão do
+navegador. Chrome e Edge usam essa mesma interface, mas fornecem modelos diferentes.
+
+| Navegador | IA local |
+|---|---|
+| Chrome desktop 148+ | Gemini Nano. Exige sistema compatível, 22 GB livres e GPU com mais de 4 GB de VRAM, ou CPU com 16 GB de RAM e 4 núcleos. |
+| Edge | Modelo local fornecido pela Microsoft (atualmente Aion Instruct). A API ainda é uma prévia: para teste no próprio computador, Edge 158+, habilitar **Prompt API** em `edge://flags` e reiniciar. Linux exige Edge 159+. Confira também **Configurações → Copilot e IA → IA no dispositivo**. |
+
+No Edge, oferecer IA a outros visitantes sem habilitação manual depende de
+registrar um **origin trial** da Microsoft e instalar seu token no site; este
+repositório não inclui token. O modelo do Edge tem requisitos próprios de sistema,
+GPU e disco. Nos dois navegadores, políticas administrativas ou configurações
+podem impedir o uso; a versão sozinha não comprova suporte.
+
+**API ausente não significa modelo não baixado.** Sem `LanguageModel`, o site não
+pode iniciar o download. A ajuda desabilita esse botão e o diagnóstico distingue
+API ausente, modelo indisponível, download pendente, contexto inseguro e falha de
+verificação. Uma verificação sem resposta expira após 5 segundos. Diagnosticar
+não cria sessões nem dispara downloads; o botão de download requer um clique.
+
+Use **Como ligar → Diagnosticar** para obter navegador, plataforma, origem, contexto
+seguro e estado da API. Para investigar o modelo, abra `chrome://on-device-internals`
+ou `edge://on-device-internals`. O site não consegue confirmar sozinho o canal,
+as políticas administrativas ou o motivo exato de uma API ausente.
+
+Referências oficiais: [Chrome](https://developer.chrome.com/docs/ai/prompt-api) e
+[Microsoft Edge](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/prompt-api).
 
 Sem isso, o jogo cai no compilador determinístico e continua jogável com
-vocabulário mais restrito. O seletor no topo permite forçar cada modo.
+vocabulário mais restrito. O seletor no topo permite forçar cada modo. A adaptação
+de interface não garante inferência real em dispositivos sem suporte; voz tem
+permissões e disponibilidade próprias.
+
+## Verificação da integração
+
+Sem dependências, com Node.js 22+:
+
+```
+node --test tests/prompt-api.test.cjs
+```
+
+São regressões com a API simulada, não testes de inferência real. Ajudam a verificar
+os estados, downloads e fallback sem exigir um modelo instalado na máquina de CI.
 
 ## Arquitetura
 

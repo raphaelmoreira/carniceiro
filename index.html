@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Narre os movimentos do Carniceiro e ajude o boneco a vencer os desafios. Jogue com Gemini Nano no Chrome ou com o compilador determinístico.">
+<meta name="description" content="Narre os movimentos do Carniceiro e ajude o boneco a vencer os desafios. Jogue com IA local quando disponível no navegador ou com o compilador determinístico.">
 <title>Carniceiro · Narre o movimento</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -157,7 +157,7 @@
     <h1>Carniceiro</h1>
     <div class="sub">Narre o movimento, veja o plano compilado e o boneco tentar cumprir.</div>
     <div class="motor">
-      <label><input type="radio" name="motor" value="auto" checked> IA (Gemini Nano)</label>
+      <label><input type="radio" name="motor" value="auto" checked> IA local (se disponível)</label>
       <label><input type="radio" name="motor" value="parser"> determinístico</label>
       <label style="margin-left:6px"><input type="checkbox" id="usarSchema"> forçar schema</label>
     </div>
@@ -173,51 +173,51 @@
 
   <div class="backdrop" id="backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtit">
-      <h2 id="mtit">Ligar o Gemini Nano</h2>
-      <p class="lead">O modelo roda dentro do Chrome, sem servidor e sem chave. Pesa cerca de
-        4&nbsp;GB, e o Chrome o remove se o espaço livre do disco cair abaixo de 10&nbsp;GB.</p>
+      <h2 id="mtit">IA local no Chrome e no Edge</h2>
+      <p class="lead">O modelo roda no seu navegador, sem servidor e sem chave: Gemini Nano no
+        Chrome e o modelo fornecido pela Microsoft no Edge. Sem IA, o jogo continua funcionando
+        com o compilador determinístico, inclusive no modo automático.</p>
 
       <div class="nota" style="margin-top:0;padding-top:0;border:0;margin-bottom:14px">
-        <b>Comece pelo diagnóstico.</b> O que é necessário mudou entre versões do Chrome: a API
-        foi para o canal estável no Chrome 148, e alguns flags deixaram de existir. O botão abaixo
-        diz o que a <i>sua</i> versão tem.
+        <b id="mdica">Verificando a IA local…</b>
       </div>
       <div style="margin-bottom:16px">
         <button id="mdiag">Diagnosticar</button>
-        <button id="baixar2" class="ghost">Baixar modelo</button>
+        <button id="baixar2" class="ghost" disabled>Baixar modelo</button>
         <pre id="mout" style="margin:10px 0 0;padding:10px;background:var(--panel);
           border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
           line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
       </div>
 
-      <h2 style="font-size:13.5px;margin-top:18px">Se o diagnóstico disser que falta habilitar</h2>
+      <h2 style="font-size:13.5px;margin-top:18px">Chrome</h2>
       <ol>
-        <li>Abra <code class="copiavel" data-copy="chrome://flags/#prompt-api-for-gemini-nano">chrome://flags/#prompt-api-for-gemini-nano</code>
-            e ponha em <span class="val">Enabled</span>, ou <span class="val">Enabled multilingual</span>
-            se pretende usar outros idiomas.</li>
-        <li>Abra <code class="copiavel" data-copy="chrome://flags/#optimization-guide-on-device-model">chrome://flags/#optimization-guide-on-device-model</code>
-            e ponha em <span class="val">Enabled</span>.
-            <br><span style="color:var(--muted)">Este flag <b>pode não existir</b> na sua versão.
-            Se não aparecer na busca, siga sem ele — ou não é mais necessário, ou o seu Chrome é
-            Stable e ele só existia em Dev e Canary.</span></li>
-        <li>Relance pelo botão no rodapé da página de flags.</li>
-        <li>Volte aqui, <span class="val">Diagnosticar</span> de novo, e depois
-            <span class="val">Baixar modelo</span>.</li>
+        <li>Use Chrome desktop atualizado (Prompt API disponível na web desde o Chrome 148).
+            Android e iOS não oferecem este modelo local.</li>
+        <li>Confira em <code class="copiavel" data-copy="chrome://on-device-internals">chrome://on-device-internals</code>
+            os estados e registros do modelo. Em computador gerenciado, políticas da organização
+            podem desativar a IA local; o site não pode contorná-las.</li>
+        <li>O Chrome exige sistema compatível, 22&nbsp;GB livres no disco e GPU com mais de
+            4&nbsp;GB de VRAM, ou CPU com pelo menos 16&nbsp;GB de RAM e 4 núcleos.
+            O download inicial precisa de conexão não limitada.</li>
       </ol>
-
+      <h2 style="font-size:13.5px;margin-top:18px">Microsoft Edge</h2>
+      <ol>
+        <li>A Prompt API ainda é experimental. Para testar no seu computador, use Edge 158+
+            e abra <code class="copiavel" data-copy="edge://flags">edge://flags</code>.
+            Busque <b>Prompt API</b>, selecione <span class="val">Enabled</span> e reinicie o Edge.</li>
+        <li>Confira <b>Configurações → Copilot e IA → IA no dispositivo</b> e
+            <code class="copiavel" data-copy="edge://on-device-internals">edge://on-device-internals</code>.
+            O suporte depende também do sistema, GPU, espaço em disco e políticas do navegador.</li>
+        <li>Habilitar essa flag vale só para seu navegador. Liberar a experiência para outros
+            jogadores sem flags depende de um <i>origin trial</i> da Microsoft configurado no site.</li>
+      </ol>
       <div class="nota">
-        <b>Se nada disso resolver:</b> confira a versão em
-        <code class="copiavel" data-copy="chrome://version">chrome://version</code> — a doc da
-        Google diz que flag ausente costuma ser versão desatualizada. E veja se há erro em
-        <code class="copiavel" data-copy="chrome://on-device-internals">chrome://on-device-internals</code>,
-        aba <b>Model Status</b>. A versão do modelo (<code>gemini-nano-v3</code> e adiante)
-        aparece em <code class="copiavel" data-copy="chrome://version">chrome://version</code>,
-        no campo <b>model_version</b>. O modelo também exige GPU suportada e RAM suficiente; sem isso a
-        API responde <code>unavailable</code> mesmo com tudo ligado.
-        <br><br>
-        Esta bancada pode estar num iframe de outra origem, onde o Chrome bloqueia a API. O
-        diagnóstico detecta isso. Nesse caso, baixe o HTML e sirva por um servidor local —
-        <code>file://</code> direto também pode falhar.
+        <b>API ausente não é modelo não baixado.</b> O site só pode iniciar um download depois
+        que o navegador disponibilizar a Prompt API. Use HTTPS ou localhost e, se estiver num
+        iframe, abra o jogo diretamente. Versão do navegador, sozinha, não garante suporte.
+        <br><br>Documentação:
+        <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome</a> ·
+        <a href="https://learn.microsoft.com/en-us/microsoft-edge/web-ai/prompt-api" target="_blank" rel="noopener">Edge</a>.
       </div>
       <div class="fecha">
         <button id="mfechar">Fechar</button>
@@ -609,35 +609,99 @@ function parse(frase){
 /* ============================================================
    4. COMPILADOR — modelo local (Prompt API)
    ============================================================ */
-let modelStatus = 'unavailable';
+let modelStatus = 'checking', modelDetail = '', downloadEmCurso = false;
+const MODEL_LABELS = {checking:'verificando…', available:'pronto', downloadable:'não baixado',
+  downloading:'baixando…', unavailable:'indisponível neste dispositivo',
+  missing:'API ausente', insecure:'exige HTTPS ou localhost', blocked:'bloqueado por permissão',
+  error:'falha na verificação'};
+function navegadorIA(){
+  const ua = navigator.userAgent;
+  const edge = ua.match(/Edg(?:A|iOS)?\/([\d.]+)/);
+  const chrome = ua.match(/(?:Chrome|CriOS)\/([\d.]+)/);
+  return edge ? {nome:'Edge', versao:edge[1], internals:'edge://on-device-internals'}
+    : chrome ? {nome:'Chrome/Chromium', versao:chrome[1], internals:'chrome://on-device-internals'}
+    : {nome:'Outro navegador', versao:'não identificada', internals:'consulte a documentação do navegador'};
+}
+function nomeModelo(){ return navegadorIA().nome === 'Edge' ? 'IA local do Edge' : 'IA local'; }
+function modelAPI(){
+  const api = self.LanguageModel;
+  return api && typeof api.availability === 'function' && typeof api.create === 'function' ? api : null;
+}
+function criarModelo(options){
+  const api = modelAPI();
+  if(!api) throw new Error('A Prompt API não está disponível neste navegador. Use o modo determinístico e consulte Como ligar.');
+  return api.create(options);
+}
+// availability() não deve deixar o jogo preso em “verificando” nem impedir o fallback.
+async function disponibilidadeModelo(){
+  const api = modelAPI();
+  if(!api) return 'unavailable';
+  let timer;
+  try{
+    return await Promise.race([api.availability(), new Promise((_, rejeitar) => {
+      timer = setTimeout(() => rejeitar(new Error('O navegador não respondeu em 5s. Tente Verificar de novo.')), 5000);
+    })]);
+  }finally{ clearTimeout(timer); }
+}
 function pintaModelo(){
   const el = $('model'), bt = $('baixar');
-  const rot = {available:'pronto', downloadable:'não baixado', downloading:'baixando…',
-               unavailable:'indisponível'}[modelStatus] || modelStatus;
+  const rot = MODEL_LABELS[modelStatus] || 'indisponível';
   el.innerHTML = `modelo local <b>${rot}</b>`;
-  bt.style.display = (modelStatus === 'downloadable') ? '' : 'none';
+  el.title = modelDetail;
+  bt.style.display = ['downloadable','downloading'].includes(modelStatus) ? '' : 'none';
+  syncModal();
 }
 async function checkModel(){
+  modelDetail = '';
   try{
-    if(!('LanguageModel' in self)){ modelStatus = 'unavailable'; pintaModelo(); return; }
-    modelStatus = await LanguageModel.availability();
-  }catch(e){ modelStatus = 'unavailable'; }
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if(!self.isSecureContext){
+      modelStatus = 'insecure';
+      modelDetail = 'Abra o jogo por HTTPS ou localhost.';
+    }else if(policy?.features?.().includes('language-model') && !policy.allowsFeature('language-model')){
+      modelStatus = 'blocked';
+      modelDetail = 'A política de permissões desta página bloqueia a IA local. Abra o jogo diretamente, fora do iframe.';
+    }else if(!modelAPI()){
+      modelStatus = 'missing';
+      modelDetail = 'O navegador não expôs a Prompt API. Não é possível baixar o modelo pelo site. Consulte as instruções do seu navegador abaixo.';
+    }else{
+      modelStatus = await disponibilidadeModelo();
+      if(!['available','downloadable','downloading','unavailable'].includes(modelStatus)) throw new Error('Estado de disponibilidade não reconhecido.');
+      if(modelStatus === 'unavailable') modelDetail = 'A API existe, mas o navegador não liberou o modelo. Confira requisitos, configurações e políticas; não é possível determinar a causa só pela API.';
+    }
+  }catch(e){ modelStatus = 'error'; modelDetail = String(e.message || e); }
   pintaModelo();
+  return modelStatus;
 }
 // o download só dispara num create() com ativação do usuário — daí o botão
 async function baixarModelo(){
-  const bt = $('baixar');
-  bt.disabled = true; bt.textContent = 'baixando…';
+  if(downloadEmCurso) return;
+  if(!modelAPI() || !['downloadable','downloading'].includes(modelStatus)){
+    await checkModel();
+    return;
+  }
+  downloadEmCurso = true;
+  syncModal();
+  let erro = '';
   try{
-    const s = await LanguageModel.create({
+    const s = await criarModelo({
       monitor(m){ m.addEventListener('downloadprogress', e => {
-        bt.textContent = `baixando ${Math.round((e.loaded||0)*100)}%`;
+        // Chrome informa 0..1; Edge também documenta loaded/total.
+        const fracao = e.total > 0 ? e.loaded / e.total : e.loaded;
+        const texto = `baixando ${Math.round(Math.max(0, Math.min(1, fracao || 0))*100)}%`;
+        $('baixar').textContent = texto;
+        $('baixar2').textContent = texto;
       }); }
     });
     s.destroy && s.destroy();
-  }catch(e){ console.warn('download falhou:', e); }
-  bt.disabled = false; bt.textContent = 'Baixar modelo';
+  }catch(e){ erro = 'Não foi possível preparar o modelo: ' + String(e.message || e); }
+  finally{ downloadEmCurso = false; }
   await checkModel();
+  if(erro){
+    $('mout').style.display = '';
+    $('mout').textContent = erro + '\nO jogo continua disponível sem IA.';
+    $('backdrop').classList.add('on');
+  }
 }
 
 // A sessão é reaproveitada. Criar uma por chamada recarrega o modelo na memória
@@ -662,7 +726,7 @@ function preAquecer(){
 }
 async function getSessao(){
   if(sessao) return sessao;
-  sessao = await LanguageModel.create({initialPrompts:[{role:'system', content:SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0])}]});
+  sessao = await criarModelo({initialPrompts:[{role:'system', content:SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0])}]});
   pintaSessao();
   return sessao;
 }
@@ -687,11 +751,11 @@ async function compileWithModel(frase){
 }
 
 async function compileWithModelReal(frase){
-  if(!('LanguageModel' in self)) return null;
+  if(!modelAPI()) return null;
   const t0 = performance.now();
   const comSchema = $('usarSchema').checked;
   try{
-    if(await LanguageModel.availability() !== 'available') return null;
+    if(await disponibilidadeModelo() !== 'available') return null;
     const ses = await getSessao();
 
     const ctrl = new AbortController();
@@ -852,7 +916,7 @@ async function compile(frase){
   if(modo === 'auto'){
     const via = await compileWithModel(frase);
     if(via) return {plano:expandirImpulsos(casarContagens(via, frase)), descartes,
-      fonte:`Gemini Nano · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
+      fonte:`${nomeModelo()} · ${ultimaLatencia === 0 ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }
   if(plano.length) return {plano:expandirImpulsos(plano), descartes,
     fonte: modo === 'parser' ? 'determinístico (escolhido)'
@@ -1622,30 +1686,15 @@ $('ajuda').addEventListener('click', () => { $('backdrop').classList.add('on'); 
 $('mfechar').addEventListener('click', () => $('backdrop').classList.remove('on'));
 $('backdrop').addEventListener('click', e => { if(e.target === $('backdrop')) $('backdrop').classList.remove('on'); });
 $('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); $('mdiag').click(); });
-$('baixar2').addEventListener('click', async () => {
-  const b = $('baixar2');
-  b.disabled = true; b.textContent = 'baixando…';
-  try{
-    const ses = await LanguageModel.create({
-      monitor(m){ m.addEventListener('downloadprogress', e => {
-        b.textContent = `baixando ${Math.round((e.loaded||0)*100)}%`;
-      }); }
-    });
-    ses.destroy && ses.destroy();
-    b.textContent = 'concluído';
-  }catch(e){
-    b.textContent = 'falhou';
-    $('mout').style.display = '';
-    $('mout').textContent = 'download falhou:\n' + String(e && e.message || e);
-  }
-  b.disabled = false;
-  await checkModel(); syncModal();
-  setTimeout(() => b.textContent = 'Baixar modelo', 2500);
-});
+$('baixar2').addEventListener('click', baixarModelo);
 $('mbench').addEventListener('click', async () => {
   const out = $('bench'); out.style.display = '';
+  if(await checkModel() !== 'available'){
+    out.textContent = (modelDetail || MODEL_LABELS[modelStatus]) + '\nA medição só funciona com o modelo pronto.';
+    return;
+  }
   const b = $('mbench'); b.disabled = true; b.textContent = 'medindo…';
-  const L = ['medindo — cada linha é uma chamada real ao Nano', ''];
+  const L = ['medindo — cada linha é uma chamada real à IA local', ''];
   const pinta = () => out.textContent = L.join('\n');
   const FRASE = 'corre 8 passos, pula e continua correndo até o final';
 
@@ -1666,11 +1715,11 @@ $('mbench').addEventListener('click', async () => {
   };
 
   let s1 = null, s2 = null;
-  await cron('1. criar sessão vazia',            async () => { s1 = await LanguageModel.create(); return 'ok'; });
+  await cron('1. criar sessão vazia',            async () => { s1 = await criarModelo(); return 'ok'; });
   await cron('2. saída curta, sem system',       async () => (await s1.prompt('Diga apenas: ok')));
   await cron('3. idem, 2a vez',                  async () => (await s1.prompt('Diga apenas: ok')));
   const sysResolvido = SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0]);
-  await cron('4. criar sessão COM o system',     async () => { s2 = await LanguageModel.create({initialPrompts:[{role:'system',content:sysResolvido}]}); return 'ok'; });
+  await cron('4. criar sessão COM o system',     async () => { s2 = await criarModelo({initialPrompts:[{role:'system',content:sysResolvido}]}); return 'ok'; });
   await cron('5. saída curta, COM system',       async () => s2 ? (await s2.prompt('Diga apenas: ok')) : 'sessão não criada');
   await cron('6. frase real, formato compacto',  async () => s2 ? (await s2.prompt(FRASE)) : 'sessão não criada');
   await cron('7. mesma frase, 2a vez',           async () => s2 ? (await s2.prompt(FRASE)) : 'sessão não criada');
@@ -1690,44 +1739,51 @@ $('mbench').addEventListener('click', async () => {
 });
 $('mdiag').addEventListener('click', async () => {
   const out = $('mout'); out.style.display = '';
+  out.textContent = 'Verificando a IA local…';
+  await checkModel();
   const L = [];
-  const ua = navigator.userAgent.match(/Chrome\/([\d.]+)/);
-  L.push('Chrome            : ' + (ua ? ua[1] : 'não identificado'));
+  const nav = navegadorIA();
+  L.push('navegador         : ' + nav.nome + ' ' + nav.versao);
+  L.push('user agent        : ' + navigator.userAgent);
+  L.push('plataforma        : ' + (navigator.userAgentData?.platform || navigator.platform || 'não informada'));
   L.push('origem            : ' + location.origin);
+  L.push('contexto seguro   : ' + (self.isSecureContext ? 'sim' : 'NÃO — use HTTPS ou localhost'));
   L.push('dentro de iframe  : ' + (window.self !== window.top ? 'SIM — pode bloquear a API' : 'não'));
-  const tem = 'LanguageModel' in self;
+  const tem = !!modelAPI();
   L.push('LanguageModel     : ' + (tem ? 'existe' : 'AUSENTE'));
+  L.push('estado            : ' + MODEL_LABELS[modelStatus]);
+  if(modelDetail) L.push('detalhe           : ' + modelDetail);
   if(tem){
-    try{
-      const a = await LanguageModel.availability();
-      L.push('availability()    : ' + a);
-      if(a === 'downloadable') L.push('                    -> clique em "Baixar modelo"');
-    }catch(e){ L.push('availability()    : erro — ' + String(e.message||e).slice(0,70)); }
-    try{
-      const p = await LanguageModel.params();
-      L.push('params()          : ' + JSON.stringify(p));
-    }catch(e){ L.push('params()          : não exposto na web (só em extensão)'); }
-    try{
-      const ses = await getSessao();
+    L.push('availability()    : ' + modelStatus);
+    if(['downloadable','downloading'].includes(modelStatus)) L.push('                    -> clique em "Baixar modelo" ou acompanhe o download');
+    // Diagnosticar é passivo: nunca cria sessão nem inicia downloads.
+    if(sessao){
+      const ses = sessao;
       L.push('contextWindow     : ' + (ses.contextWindow ?? 'não exposto') + ' tokens');
       L.push('contextUsage      : ' + (ses.contextUsage ?? 'não exposto') + ' tokens já ocupados');
-      if(ses.measureContextUsage){
-        const sys = SYSTEM_BASE.replace('ALVOS', MANIFEST.join(' ou ')).replace('ALVO1', MANIFEST[0]);
-        L.push('prompt de sistema : ' + await ses.measureContextUsage(sys) + ' tokens');
-        L.push('frase típica      : ' + await ses.measureContextUsage('corre 8 passos, pula e corre até a chegada') + ' tokens');
-      }else L.push('measureContextUsage: não exposto nesta versão');
-    }catch(e){ L.push('contexto          : ' + String(e.message||e).slice(0,70)); }
+    }
   }
   L.push('');
-  L.push('model_version aparece em chrome://version, não pela API.');
+  L.push('O jogo continua disponível pelo compilador determinístico.');
+  L.push('Estados e registros do modelo: ' + nav.internals);
+  L.push('Canal, políticas e requisitos do dispositivo não podem ser confirmados só pelo site.');
   out.textContent = L.join('\n');
-  await checkModel(); syncModal();
 });
 
 function syncModal(){
-  const rot = {available:'pronto', downloadable:'não baixado', downloading:'baixando…',
-               unavailable:'indisponível'}[modelStatus] || modelStatus;
+  const rot = MODEL_LABELS[modelStatus] || 'indisponível';
   $('mestado').textContent = 'estado: ' + rot;
+  $('mdica').textContent = modelDetail || (modelStatus === 'available'
+    ? 'Modelo pronto. Feche esta janela e narre um movimento.'
+    : modelStatus === 'checking' ? 'Verificando a IA local…'
+    : 'A API está disponível. Clique no botão para baixar ou acompanhar o download do modelo.');
+  for(const id of ['baixar','baixar2']){
+    const b = $(id);
+    b.disabled = downloadEmCurso || !modelAPI() || !['downloadable','downloading'].includes(modelStatus);
+    b.textContent = downloadEmCurso ? 'baixando…' : modelStatus === 'available' ? 'Modelo pronto'
+      : modelStatus === 'downloading' ? 'Acompanhar download' : 'Baixar modelo';
+    b.title = b.disabled && !downloadEmCurso ? (modelDetail || rot) : '';
+  }
 }
 // conta só palavras de verdade, não espaços nem pontuação solta
 function contaPalavras(t){
