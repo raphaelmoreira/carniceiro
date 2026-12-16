@@ -1,0 +1,9 @@
+{
+  "name": "carniceiro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs tests/*.test.js",
+    "check": "node --check app.js && node --check engine.js && node --check plan.js && node --check levels.js && node --check clock.js && node --check sim.js && node --check solve.js && node --check reach.js"
+  }
+}

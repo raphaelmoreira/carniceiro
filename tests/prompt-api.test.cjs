@@ -4,13 +4,14 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 
 // Load the actual inline integration, without physics/rendering or a model download.
-const html = readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
+const html = readFileSync(new URL('../app.js', `file://${__filename}`), 'utf8');
 function section(start, end){
   const a = html.indexOf(start), b = html.indexOf(end, a);
   assert.ok(a >= 0 && b > a, `Missing integration section: ${start}`);
   return html.slice(a, b);
 }
-const compiler = section('const VERBOS', '/* ============================================================\n   5. FÍSICA');
+const shared = readFileSync(new URL('../plan.js', `file://${__filename}`),'utf8').replace(/^export /gm,'');
+const compiler = shared + '\nconst {acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=createPlanTools(MANIFEST);\n' + section('let modelStatus', 'const cv =');
 const controls = section("$('baixar').addEventListener", '// conta só palavras');
 
 function harness({api, edge = false, secure = true, policy, fastTimeout = false} = {}){
@@ -25,7 +26,7 @@ function harness({api, edge = false, secure = true, policy, fastTimeout = false}
     return elements.get(id);
   };
   const ctx = vm.createContext({
-    $, console, performance, AbortController, clearTimeout,
+    $, console, performance, AbortController, DOMException, clearTimeout,
     setTimeout: (fn, ms) => setTimeout(fn, fastTimeout && ms === 5000 ? 10 : ms),
     isSecureContext:secure, LanguageModel:api,
     navigator:{userAgent:edge ? 'Chrome/159.0.0.0 Edg/159.0.0.0' : 'Chrome/159.0.0.0', platform:'Linux'},
@@ -34,7 +35,7 @@ function harness({api, edge = false, secure = true, policy, fastTimeout = false}
     MANIFEST:['chegada'], ultimoErroModelo:null, ultimaLatencia:0, latencias:[]
   });
   vm.runInContext('self = window = top = globalThis;', ctx);
-  vm.runInContext(compiler + controls, ctx);
+  vm.runInContext(compiler + controls + '\nglobalThis.parsePlano=parsePlano;', ctx);
   return {ctx, $, run:js => vm.runInContext(js, ctx)};
 }
 
@@ -193,4 +194,72 @@ test('malformed or invalid JSON is rejected and the full compiler falls back saf
   assert.equal(result.fonte, 'determinístico (IA falhou)');
   assert.equal(result.plano[0].ate_quantidade, 8);
   assert.match(h.ctx.ultimoErroModelo, /plano de ações válido/);
+});
+
+test('each uncached model compilation gets an independent session and destroys it',async()=>{
+  let created=0,destroyed=0;
+  const h=harness({api:{availability:async()=>'available',create:async()=>{
+    created++;let used=false;
+    return {prompt:async()=>{assert.equal(used,false);used=true;return 'correr 3p';},destroy(){destroyed++;}};
+  }}});
+  await h.ctx.compile('corre 3 passos');
+  await h.ctx.compile('corre 4 passos');
+  assert.equal(created,2);assert.equal(destroyed,2);
+  await h.ctx.compile('corre 3 passos');
+  assert.equal(created,2,'accepted same-mode phrase uses cache');
+  h.$('usarSchema').checked=true;
+  await h.ctx.compile('corre 3 passos');
+  assert.equal(created,3,'schema transport has a different cache entry');
+});
+test('clonable pristine sessions are reused only as bases, never prompted',async()=>{
+  let clones=0,destroyed=0;
+  const h=harness({api:{availability:async()=>'available',create:async()=>({
+    prompt(){throw Error('base must never be prompted');},
+    clone:async()=>{clones++;return {prompt:async()=> 'pular',destroy(){destroyed++;}};},destroy(){}
+  })}});
+  await h.ctx.compile('pula');
+  await h.ctx.compile('salta');
+  assert.equal(clones,2);assert.equal(destroyed,2);
+});
+test('cancellation aborts inference instead of silently running the fallback',async()=>{
+  let entered,destroyed=0;
+  const ready=new Promise(resolve=>entered=resolve);
+  const h=harness({api:{availability:async()=>'available',create:async()=>({
+    prompt:()=>{entered();return new Promise(()=>{});},destroy(){destroyed++;}
+  })}});
+  const pending=h.ctx.compile('corre');
+  await ready;
+  h.run('cancelarIA()');
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.equal(destroyed,1);
+});
+test('generation change destroys a late created session and rejects stale work',async()=>{
+  let release,started,destroyed=0;
+  const ready=new Promise(resolve=>started=resolve);
+  const h=harness({api:{availability:async()=>'available',create:()=>{started();return new Promise(resolve=>release=resolve);}}});
+  const pending=h.ctx.compile('corre');
+  await ready;h.run('modelGeneration++');
+  release({destroy(){destroyed++;}});
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.equal(destroyed,1);
+});
+
+test('rejected AI plans are not cached and the same order can retry the model',async()=>{
+  let calls=0;
+  const h=harness({api:{availability:async()=>'available',create:async()=>({
+    prompt:async()=>{calls++;return calls===1?Array(13).fill('correr 8p').join('\n'):'correr 8p';},destroy(){}
+  })}});
+  const first=await h.ctx.compile('corre 8 passos');
+  assert.match(first.fonte,/determinístico/);
+  const second=await h.ctx.compile('corre 8 passos');
+  assert.match(second.fonte,/^IA local/);
+  assert.equal(calls,2);
+});
+
+test('session status updates preserve its blueprint-only visibility',()=>{
+  const h=harness();
+  h.ctx.pintaSessao();
+  assert.match(h.$('sessao').className,/blueprint-only/);
+  h.run('sessao={}');h.ctx.pintaSessao();
+  assert.match(h.$('sessao').className,/blueprint-only/);
 });

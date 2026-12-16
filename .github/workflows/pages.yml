@@ -24,44 +24,13 @@ jobs:
         with:
           node-version: '22'
       - name: Verificar JavaScript
-        run: |
-          node --check sim.js
-          node --check solve.js
-          node --check reach.js
-          python3 - <<'PY'
-          from html.parser import HTMLParser
-          from pathlib import Path
-          import subprocess
-
-          class Scripts(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.inline = False
-                  self.source = []
-
-              def handle_starttag(self, tag, attrs):
-                  if tag == 'script':
-                      self.inline = 'src' not in dict(attrs)
-
-              def handle_endtag(self, tag):
-                  if tag == 'script':
-                      self.inline = False
-
-              def handle_data(self, data):
-                  if self.inline:
-                      self.source.append(data)
-
-          parser = Scripts()
-          parser.feed(Path('index.html').read_text())
-          assert parser.source, 'O jogo precisa conter JavaScript.'
-          subprocess.run(['node', '--check'], input='\n'.join(parser.source), text=True, check=True)
-          PY
-      - name: Verificar integrações de IA e voz (simuladas)
-        run: node --test tests/*.test.cjs
+        run: npm run check
+      - name: Verificar motor, fases, planos e integrações simuladas
+        run: npm test
       - name: Preparar site estático
         run: |
           mkdir _site
-          cp index.html .nojekyll _site/
+          cp index.html app.js engine.js clock.js plan.js levels.js .nojekyll _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

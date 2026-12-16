@@ -8,34 +8,37 @@ ragdoll com física determinística tenta executar — geralmente mal.
 
 ## Rodar
 
-Abra `index.html`. Não tem build, não tem dependência, não tem servidor.
-
-Para usar as APIs do navegador, prefira HTTPS ou `http://localhost`:
+Não tem build nem dependências de projeto. Sirva os módulos ES por HTTP:
 
 ```
 python3 -m http.server 8080
 ```
 
-Abrir por `file://` não garante acesso à IA ou à voz.
+Abra `http://localhost:8080`. `file://` não carrega módulos ES; IA e voz exigem contexto seguro (localhost ou HTTPS).
 
 ## Publicação
 
 O GitHub Pages serve o jogo em HTTPS, como o
 [Caranga Web do g-RIA](https://raphaelmoreira.github.io/g-ria/).
 O workflow `.github/workflows/pages.yml` verifica a sintaxe do JavaScript e
-publica apenas `index.html` e `.nojekyll` a cada push na branch `main`.
+publica `index.html`, os módulos JavaScript e `.nojekyll` a cada push na branch `main`.
 Pull requests fazem a verificação e o empacotamento sem alterar o site público.
 
 Em **Settings → Pages**, a origem deve ser **GitHub Actions**.
 Não há backend, chaves de API ou build: o modelo continua rodando localmente
 no navegador do jogador. Sem um modelo disponível, o modo automático usa o
-compilador determinístico. Também é possível selecionar **determinístico** no topo.
+compilador determinístico. No **Modo blueprint**, também é possível forçar o compilador determinístico.
 
 ## Arquivos
 
 | arquivo | papel |
 |---|---|
-| `index.html` | o jogo inteiro, arquivo único |
+| `index.html` | estrutura e estilos dos modos jogador e blueprint |
+| `app.js` | Canvas, controles, IA local e voz |
+| `engine.js` | único motor Verlet, eventos e executor, sem DOM |
+| `clock.js` | acumulador de 60 Hz independente do render |
+| `plan.js` | contrato canônico, parser, validação e transporte da IA |
+| `levels.js` | fases versionadas, geometria e exemplos vencedores |
 | `dsl-boneco-palito-v1.md` | especificação da DSL |
 | `sim.js` | mesma física, headless, roda em Node |
 | `solve.js` · `reach.js` | varreduras que usam o harness |
@@ -132,15 +135,50 @@ permissões e disponibilidade próprias.
 Sem dependências, com Node.js 22+:
 
 ```
-node --test tests/*.test.cjs
+npm run check
+npm test
 ```
 
-São regressões com a API simulada, não testes de inferência real. Ajudam a verificar
+A suíte cobre motor compartilhado, determinismo a 30/60/120 Hz, condições, impulsos repetidos, validação de planos e uma frase vencedora dentro do orçamento de cada fase. As regressões de IA usam API simulada, não inferência real. Ajudam a verificar
 os estados, downloads e fallback sem exigir um modelo instalado na máquina de CI.
 Também verificam a instalação de pacotes de voz: indicador indeterminado e tempo
 decorrido durante a espera, conclusão, falha e proteção contra downloads duplicados.
 `SpeechRecognition.install()` não fornece porcentagem de download; por isso a
 barra de voz mostra atividade, não uma estimativa de quanto falta.
+
+## Jogador e blueprint
+
+A URL padrão abre a experiência enxuta: cena, objetivo, ordem, resultado e controles.
+[Modo blueprint](https://raphaelmoreira.github.io/carniceiro/?mode=blueprint)
+preserva o plano compilado, os ajustes, os exemplos, o rastro, as zonas e diagnósticos.
+O botão alterna a visão sem reiniciar a tentativa: não há uma segunda versão do jogo.
+
+Edite a geometria e o exemplo em `levels.js`: ambas as visões e o simulador Node
+consomem os mesmos dados. `npm test` exige que cada exemplo vença pelo parser
+determinístico e caiba no orçamento. `node solve.js` e `node reach.js` continuam
+disponíveis como diagnósticos (não substituem os testes).
+
+## Contrato e repetição
+
+Todas as fontes passam pelo mesmo normalizador final: até 1000 caracteres,
+12 ações depois de expandir repetições, 60 unidades por condição, ciclos inteiros,
+segundos decimais, alvos do manifesto e condições compatíveis com cada verbo.
+No transporte da IA, `0`/`nenhum` significam ausência; no plano canônico,
+campos que não se aplicam são `null`. Ajustes aparecem no blueprint.
+
+A física avança em ticks de 1/60 s, com até oito ticks de recuperação por frame.
+Abas ocultas pausam; o relógio descarta o intervalo oculto ao voltar.
+Cada tentativa começa do zero. A sessão aquecida da IA é clonada por ordem
+quando possível; sem clone ela é consumida e destruída após uma chamada.
+Criação e inferência têm prazo; cancelar não executa fallback, e respostas
+antigas não iniciam tentativas em outra fase. O cache inclui manifesto e modo
+de saída. O diagnóstico guarda plano aceito, versão do motor e ID/versão da fase
+para repetir a simulação sem consultar a IA.
+
+O download da IA é opcional e nunca bloqueia o jogo. A disponibilidade da API não
+garante qualidade em português; inferência real no hardware do jogador continua
+sendo uma verificação separada. Ao usar voz sem pacote local, o navegador pode
+enviar áudio ao serviço de reconhecimento dele; essa condição aparece junto do botão.
 
 ## Arquitetura
 
@@ -163,7 +201,7 @@ favor de um alvo, e emitiu N linhas quando o validador já ia expandir.
 condição impossível (`passos` em `rastejar` vira `bracadas`, `alvo` em `parar`
 vira pausa) e marca no painel o que corrigiu.
 
-A saída da LLM não é JSON. É uma linha por ação:
+A saída padrão da LLM não é JSON. É uma linha por ação:
 
 ```
 correr 8p
@@ -231,10 +269,6 @@ Dois modificadores: `intensidade` (fraco/normal/forte/maximo) e `equilibrio`
 Seis condições: `passos:N` `bracadas:N` `tempo:N` `alvo:nome` `sempre` `imediato`
 
 ## Pontos abertos
-
-**O validador não tem teste.** Depois que `responseConstraint` se mostrou inviável
-no Nano, ele virou a única garantia de que o plano é executável — e continua
-espalhado dentro de `acao()` sem suíte.
 
 **Verbo secundário herda premissa do `correr`.** Aconteceu três vezes: `andar` com
 razão de levantamento errada, `rastejar` sem ciclo nas mãos, `agachar` exigindo

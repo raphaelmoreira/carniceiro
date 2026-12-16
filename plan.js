@@ -1,0 +1,531 @@
+export const VERBOS      = ['correr','andar','parar','agachar','rastejar','pular','cambalhota'];
+export const IMPULSIVOS  = new Set(['pular','cambalhota']);
+export const INTENS      = ['fraco','normal','forte','maximo'];
+export const EQUIL       = ['descuidado','normal','firme'];
+export const ATE         = ['passos','bracadas','tempo','alvo','sempre','imediato'];
+
+// acoplamento: teto de equilíbrio por intensidade
+export const TETO = {fraco:'firme', normal:'firme', forte:'normal', maximo:'descuidado'};
+export function aplicarTeto(intensidade, equilibrio){
+  const teto = TETO[intensidade] || 'firme';
+  return EQUIL.indexOf(equilibrio) > EQUIL.indexOf(teto) ? teto : equilibrio;
+}
+
+export const MULT_INT   = {fraco:.55, normal:.85, forte:1.15, maximo:1.6};
+export const GANHO_EQ   = {descuidado:.028, normal:.095, firme:.205};
+export const IMPULSO_V  = {fraco:8.7, normal:12.0, forte:14.8, maximo:17.6};
+export const TIMEOUT    = 8.0;
+
+// Ação contínua sem condição, e que NÃO é a última: o jogador escreveu uma
+// sequência ("corre, pula e corre"), não uma ordem infinita. Ela ganha um valor
+// padrão curto e passa adiante. Só a última ação herda "sempre" de verdade.
+// Toda ação tem que aparecer na tela. Sem piso de duração, uma condição já
+// verdadeira no primeiro frame fecha a ação instantaneamente e ela encavala na
+// seguinte — o jogador vê menos ações do que escreveu.
+export const DURACAO_MINIMA = 0.22;      // contínuas
+export const DURACAO_MINIMA_IMPULSO = 0.28;
+
+export const PADRAO_CICLOS = 3;      // passadas ou braçadas quando não foi dito
+export const PADRAO_VAGO_ALEATORIO = false;   // true = o boneco chuta entre 2 e 6
+export const VEL_ESPERADA = {correr:220, andar:85, rastejar:45, parar:1, agachar:1};
+
+
+export const MAX_INPUT = 1000, MAX_ACTIONS = 12, MAX_QUANTITY = 60;
+export function createPlanTools(MANIFEST){
+function schemaFor(manifest){
+  // SEM tipos-união. `number|null` e `string|null` com null no enum forçam
+  // backtracking na decodificação restrita e foi o que levou 206s no Nano.
+  // Sentinelas no lugar: 0 para quantidade inexistente, "nenhum" para alvo.
+  return {
+    type:'array', minItems:1, maxItems:12,
+    items:{
+      type:'object',
+      properties:{
+        verbo:         {type:'string', enum:VERBOS},
+        intensidade:   {type:'string', enum:INTENS},
+        equilibrio:    {type:'string', enum:EQUIL},
+        ate_tipo:      {type:'string', enum:ATE},
+        ate_quantidade:{type:'integer', minimum:0, maximum:60},
+        ate_alvo:      {type:'string', enum:[...manifest, 'nenhum']}
+      },
+      required:['verbo','intensidade','equilibrio','ate_tipo','ate_quantidade','ate_alvo'],
+      additionalProperties:false
+    }
+  };
+}
+
+// traduz as sentinelas de volta
+function daIA(a){
+  const q = (a.ate_quantidade === 0 || a.ate_quantidade == null) ? null : a.ate_quantidade;
+  const alvo = (!a.ate_alvo || a.ate_alvo === 'nenhum') ? null : a.ate_alvo;
+  return acao(a.verbo, a.intensidade, a.equilibrio, a.ate_tipo, q, alvo);
+}
+
+const SYSTEM_BASE = `Traduza a ordem do jogador em ações de um boneco de palito.
+Responda UMA LINHA por ação, o mais curto possível, nada mais.
+
+Linha: verbo [intensidade] [condição]
+
+verbo: correr andar parar agachar rastejar pular cambalhota
+intensidade: omita se for normal. Senão: fraco, forte, maximo
+condição: Np (N passos) | Nb (N braçadas) | Ns (N segundos) | ALVOS | vazio
+          Use o nome do alvo exatamente como está acima, sem mais nada.
+pular e cambalhota nunca levam condição.
+
+Traduza, não resolva. Ignore justificativas ("pra não cair no espinho").
+NUNCA invente nada. Sem número dito, a ação não leva contagem. Sem intensidade
+dita, a intensidade é normal e você a omite. Copiar valor de exemplo é erro grave.
+Repetição vale para QUALQUER verbo, contínuo ou não: se o jogador escreveu o
+verbo N vezes, saem N linhas. "corre, corre" são duas linhas de correr, não uma.
+Nunca funda linhas repetidas achando que é ênfase.
+Só não repita para expressar contagem: "corre 8 passos" é UMA linha com
+condição, não oito linhas.
+Só existem esses 7 verbos: pedido fora deles vira o mais próximo.
+Nunca recuse, nunca responda vazio.
+
+Exemplos (os números aqui são destes exemplos, não do jogador):
+
+"anda até a ponta, espera três segundos e salta com tudo"
+andar ALVO1
+parar 3s
+pular maximo
+
+"se arrasta onze braçadas e levanta devagar"
+rastejar 11b
+andar fraco
+
+"dá um mortal carpado triplo"
+pular forte
+cambalhota forte
+cambalhota forte
+
+"vai andando sem pressa"
+andar fraco
+
+"pula, pula, pula"
+pular
+pular
+pular
+
+"corre, corre, pula"
+correr
+correr
+pular`;
+
+/* ============================================================
+   3. COMPILADOR — parser determinístico
+   ============================================================ */
+const ORDINAIS = {primeira:1,primeiro:1,segunda:2,segundo:2,terceira:3,terceiro:3,
+  quarta:4,quarto:4,quinta:5,quinto:5,sexta:6,sexto:6,setima:7,'sétima':7,oitava:8};
+const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:6,sete:7,oito:8};
+
+const norm = s => s.toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/\s+/g,' ').trim();
+
+const RE_VERBO = [
+  [/\b(cambalhot|mortal|rolament|estrel|pirueta|giro)\w*/, 'cambalhota'],
+  [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
+  [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
+  [/\b(agach|abaix|encolh)\w*/, 'agachar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\b(corr|correndo)/, 'correr'],
+  [/\b(and|caminh|levant|marcha)\w*/, 'andar'],
+];
+const RE_INT = [
+  [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
+  [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
+  [/fraco|devagar|lentament|com calma|\bleve\b|sem pressa|tranquil|\w+inho\b|\w+zinho\b/, 'fraco'],
+];
+const RE_EQ = [
+  [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
+  [/descuidado|sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
+];
+// cláusulas de propósito — descartadas, mas doam contagens explícitas
+// "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
+// de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
+const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
+
+function splitClauses(t){
+  return t.split(/[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
+          .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
+            const parts=cl.split(/\be\s+/),out=[];
+            for(const part of parts){
+              const previous=out.at(-1);
+              const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
+              const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
+              if(!previous || repeated) out.push(part);
+              else out[out.length-1]=previous+' e '+part;
+            }
+            return out;
+          });
+}
+
+function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre', ate_quantidade=null, ate_alvo=null){
+  let corrigida = null;   // guarda o motivo, não só o fato
+  // Sem responseConstraint nada garante o enum: a IA já inventou "alucinada".
+  // Coage e marca, em vez de cair em default silencioso.
+  if(!VERBOS.includes(verbo)){ corrigida = `verbo "${verbo}" não existe → correr`; verbo='correr'; }
+  if(!INTENS.includes(intensidade)){ corrigida = `intensidade "${intensidade}" não existe → normal`; intensidade='normal'; }
+  if(!EQUIL.includes(equilibrio)){ corrigida = `equilíbrio "${equilibrio}" não existe → normal`; equilibrio='normal'; }
+  if(!ATE.includes(ate_tipo)){ corrigida = `ate_tipo "${ate_tipo}" não existe → sempre`; ate_tipo='sempre'; }
+  if(ate_alvo && !MANIFEST.includes(ate_alvo)){ corrigida = `alvo "${ate_alvo}" não existe nesta fase`; ate_alvo=null; }
+  let repetir = 1;
+  if(IMPULSIVOS.has(verbo)){
+    // "pula 2 vezes" é contagem de REPETIÇÃO, não condição de término
+    if(ate_quantidade > 1) repetir = Math.min(60, Math.round(ate_quantidade));
+    ate_tipo='imediato'; ate_quantidade=null; ate_alvo=null;
+  }
+  // parado ele nunca dá passo nem braçada: essas condições nunca fechariam
+  // condição de contagem ou tempo sem quantidade não significa nada e fecharia
+  // na primeira ocorrência. A IA erra isso: vira 'sempre' e fica marcado no painel.
+  if(['passos','bracadas','tempo'].includes(ate_tipo) && !(ate_quantidade > 0)){
+    corrigida = `${ate_tipo} sem quantidade → sempre`;
+    ate_tipo = 'sempre'; ate_quantidade = null;
+  }
+  if(ate_tipo === 'alvo' && !ate_alvo){ corrigida = 'alvo sem destino → sempre'; ate_tipo = 'sempre'; }
+  // rede de seguranca: condicao de ciclo tem que casar com o verbo
+  if(ate_tipo==='passos' && verbo==='rastejar'){ corrigida = 'passos em rastejar → braçadas'; ate_tipo='bracadas'; }
+  if(ate_tipo==='bracadas' && (verbo==='correr'||verbo==='andar')){ corrigida = 'braçadas em ' + verbo + ' → passos'; ate_tipo='passos'; }
+  if(verbo==='parar' || verbo==='agachar'){
+    // parado ele não dá passo, não dá braçada e não chega a alvo nenhum:
+    // qualquer uma dessas condições só fecharia por prazo. Vira pausa curta.
+    if(ate_tipo==='passos' || ate_tipo==='bracadas' || ate_tipo==='alvo' || ate_tipo==='sempre'){
+      corrigida = `${ate_tipo} em ${verbo} é impossível → pausa de 1,5s`;
+      ate_tipo='tempo'; ate_quantidade = 1.5; ate_alvo=null;
+    }
+  }
+  return {verbo, intensidade, equilibrio:aplicarTeto(intensidade,equilibrio),
+          ate_tipo, ate_quantidade, ate_alvo, corrigida, repetir};
+}
+
+function parse(frase){
+  const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
+  const descartes = [];
+  const contagens = [];
+
+  // extrai e remove propósitos, guardando as contagens explícitas de dentro
+  const limpo = raw.replace(RE_PROPOSITO, m => {
+    descartes.push(m.trim());
+    const n = m.match(/\b(\d+)\b/);
+    if(n) contagens.push(+n[1]);
+    const p = m.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+')\\b'));
+    if(p) contagens.push(NUMPAL[p[1]]);
+    return ' ';
+  });
+
+  const plano = [];
+  for(const cl of splitClauses(limpo)){
+    // intensidade / equilíbrio da cláusula
+    let intensidade='normal', equilibrio='normal';
+    for(const [re,v] of RE_INT) if(re.test(cl)){ intensidade=v; break; }
+    for(const [re,v] of RE_EQ)  if(re.test(cl)){ equilibrio=v;  break; }
+
+    // ritmo: "a cada N segundos" com dois verbos → desenrola
+    const ritmo = cl.match(/a cada (\d+) segundos?/);
+    if(ritmo){
+      const per = +ritmo[1];
+      const vs = [];
+      for(const [re,v] of RE_VERBO) if(re.test(cl) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
+      const par = vs.length>=2 ? vs.slice(0,2).reverse() : [vs[0]||'andar','parar'];
+      const vezes = contagens.length ? contagens.shift() : 4;
+      if(vezes > 6) throw Error("Ritmo excede 12 ações");
+      for(let i=0;i<vezes;i++)
+        for(const v of par) plano.push(acao(v,intensidade,equilibrio,'tempo',per));
+      continue;
+    }
+
+    // verbos presentes na cláusula, em ordem de aparição
+    const achados = [];
+    for(const [re,v] of RE_VERBO){
+      const m = cl.match(re);
+      if(m) achados.push({v, i:m.index});
+    }
+    if(!achados.length) continue;
+    achados.sort((a,b)=>a.i-b.i);
+
+    // condição de término da cláusula (aplica ao último verbo contínuo)
+    let ate_tipo='sempre', qtd=null, alvo=null;
+    let m;
+    if((m = cl.match(/\bn[ao] (\w+) (?:passada|passo)\b/)) && ORDINAIS[m[1]]!=null){ ate_tipo='passos'; qtd=ORDINAIS[m[1]]; }
+    else if((m = cl.match(/(\d+) (?:passadas?|passos?)\b/)))       { ate_tipo='passos'; qtd=+m[1]; }
+    else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?)\\b')))) { ate_tipo='passos'; qtd=NUMPAL[m[1]]; }
+    else if((m = cl.match(/(\d+) bracadas?/)))                      { ate_tipo='bracadas'; qtd=+m[1]; }
+    else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
+    else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
+    else {
+      const z = MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl));
+      if(z && /\bate\b|\bchegar\b/.test(cl)){ ate_tipo='alvo'; alvo=z; }
+      else if(z){ ate_tipo='alvo'; alvo=z; }
+    }
+
+    // A condição da oração vai no ÚLTIMO verbo NÃO impulsivo. Antes ela ia no
+    // último verbo qualquer: se a frase terminava em "pula", a condição sumia e
+    // o verbo anterior caía num fallback de passos — e `parar` com `passos:N`
+    // é deadlock garantido, porque parado ele nunca dá passo.
+    // A condição vai para o verbo COMPATÍVEL com ela: `bracadas` só fecha
+    // rastejando, `passos` só correndo ou andando. No verbo errado, deadlock.
+    const compat = v => ate_tipo==='bracadas' ? v==='rastejar'
+                      : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
+                      : !IMPULSIVOS.has(v);
+    let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
+    if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
+    achados.forEach((a, k) => {
+      if(IMPULSIVOS.has(a.v))  plano.push(acao(a.v,intensidade,equilibrio));
+      else if(k === iCond)     plano.push(acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo));
+      else if(a.v==='parar' || a.v==='agachar')
+                               plano.push(acao(a.v,intensidade,equilibrio,'tempo',1));
+      else                     plano.push(acao(a.v,intensidade,equilibrio,'passos',
+                                                ate_tipo==='passos'?qtd:2));
+    });
+  }
+  return {plano, descartes};
+}
+
+function parsePlano(txt){
+  if(!txt) return null;
+  const t = String(txt).replace(/```\w*/g, '').trim();
+  // responseConstraint produz JSON, não o formato compacto do prompt padrão.
+  if(t.startsWith('[')){
+    try{
+      const plano = JSON.parse(t);
+      return Array.isArray(plano) && plano.length > 0 && plano.length <= 12 && plano.every(a =>
+        a && typeof a === 'object' && VERBOS.includes(a.verbo) && INTENS.includes(a.intensidade) &&
+        EQUIL.includes(a.equilibrio) && ATE.includes(a.ate_tipo) &&
+        Number.isInteger(a.ate_quantidade) && a.ate_quantidade >= 0 && a.ate_quantidade <= 60 &&
+        [...MANIFEST, 'nenhum'].includes(a.ate_alvo)) ? plano : null;
+    }catch(e){ return null; }
+  }
+  const abreviacoes = {p:'passos', b:'bracadas', s:'tempo'};
+  const out = [];
+
+  for(let linha of t.split('\n')){
+    linha = linha.replace(/^[-*\d.)\s]+/, '').trim().toLowerCase();
+    if(!linha) continue;
+
+    if(linha.includes('|')){
+      const p = linha.split('|').map(x => x.trim());
+      if(p.length >= 4 && VERBOS.includes(p[0])){
+        const q = parseFloat(p[4]);
+        out.push({verbo:p[0], intensidade:p[1], equilibrio:p[2], ate_tipo:p[3],
+                  ate_quantidade: isNaN(q) ? 0 : q,
+                  ate_alvo: (!p[5] || p[5] === '-') ? 'nenhum' : p[5]});
+      }
+      continue;
+    }
+
+    const toks = linha.split(/[\s,;]+/).filter(Boolean);
+    const verbo = VERBOS.find(v => toks[0] === v || toks[0].startsWith(v.slice(0,5)));
+    if(!verbo) continue;
+
+    const a = {verbo, intensidade:'normal', equilibrio:'normal',
+               ate_tipo:'sempre', ate_quantidade:0, ate_alvo:'nenhum'};
+    for(const tk of toks.slice(1)){
+      if(INTENS.includes(tk)){ a.intensidade = tk; continue; }
+      if(EQUIL.includes(tk)){ a.equilibrio = tk; continue; }
+      const m = tk.match(/^(\d+(?:\.\d+)?)\s*([pbs])$/);
+      if(m){ a.ate_tipo = abreviacoes[m[2]]; a.ate_quantidade = parseFloat(m[1]); continue; }
+      if(MANIFEST.includes(tk)){ a.ate_tipo = 'alvo'; a.ate_alvo = tk; continue; }
+    }
+    out.push(a);
+  }
+  return out.length ? out : null;
+}
+
+// "pula 3" vira três ações de pular: o executor só sabe executar uma por vez.
+function expandirImpulsos(plano){
+  const out = [];
+  for(const a of plano){
+    const n = a.repetir || 1;
+    for(let k=0;k<n;k++){
+      const c = {...a, repetir:1};
+      if(n > 1) c.preenchido = `repetição ${k+1} de ${n}`;
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+// A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
+// um alvo no lugar. Regex é confiável justamente nisso. Então os números vêm do
+// texto cru e sobrescrevem o que o modelo disse, na ordem em que aparecem.
+const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
+                oito:8,nove:9,dez:10};
+const RE_CONTAGEM = new RegExp(
+  '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
+  '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)',
+  'gi');
+
+function contagensDaFrase(f){
+  const out = [];
+  const text=norm(f).replace(RE_PROPOSITO,match=>' '.repeat(match.length));
+  for(const m of text.matchAll(RE_CONTAGEM)){
+    const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
+    const u = m[2];
+    let tipo;
+    if(/^passo|^passada/.test(u))            tipo = 'passos';
+    else if(/^brac/.test(u))                 tipo = 'bracadas';
+    else if(/^segundo/.test(u))              tipo = 'tempo';
+    else if(/^cambalhota|^pirueta|^mortal/.test(u)) tipo = 'rep:cambalhota';
+    else if(/^pulo|^salto/.test(u))          tipo = 'rep:pular';
+    else                                     tipo = 'rep:*';
+    if(n > 0){
+      // Bind a number to the verb the player attached it to, not merely to
+      // the first compatible action emitted by the model.
+      const prefix=text.slice(0,m.index);
+      let verbo=null,last=-1;
+      for(const [re,v] of RE_VERBO)
+        for(const match of prefix.matchAll(new RegExp(re.source,'g')))
+          if(match.index>last){last=match.index;verbo=v;}
+      if(tipo==='rep:pular') verbo='pular';
+      if(tipo==='rep:cambalhota') verbo='cambalhota';
+      const clause=prefix.slice(last);
+      const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
+      const sourceIndex=parse(norm(f).slice(0,m.index+m[0].length)).plano.length-1;
+      out.push({n,tipo,verbo,intensidade,sourceIndex});
+    }
+  }
+  return out;
+}
+
+function combina(a, c){
+  if(c.verbo && c.verbo!==a.verbo) return false;
+  if(c.tipo.startsWith('rep:')){
+    if(!IMPULSIVOS.has(a.verbo)) return false;
+    return c.tipo === 'rep:*' || c.tipo === 'rep:' + a.verbo;
+  }
+  if(IMPULSIVOS.has(a.verbo)) return false;
+  if(a.verbo === 'parar' || a.verbo === 'agachar') return c.tipo === 'tempo';
+  return true;
+}
+
+function casarContagens(plano, frase, collapseRepetitions=true){
+  const nums=contagensDaFrase(frase);
+  if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
+  if(!nums.length) return plano;
+  const source=parse(frase).plano;
+
+  const applyCount=(a,c)=>{
+    if(c.tipo.startsWith('rep:')){
+      a.repetir=c.n;
+      return a;
+    }
+    const tipo=a.verbo==='rastejar' && c.tipo==='passos' ? 'bracadas'
+      : (a.verbo==='correr'||a.verbo==='andar') && c.tipo==='bracadas' ? 'passos' : c.tipo;
+    if(a.ate_tipo!==tipo || a.ate_quantidade!==c.n)
+      a.corrigida='contagem explícita: '+c.n+' '+c.tipo;
+    a.ate_tipo=tipo;a.ate_quantidade=c.n;a.ate_alvo=null;
+    return a;
+  };
+  if(!collapseRepetitions){
+    // The fallback already has source-order slots: never merge them.
+    for(const c of nums){
+      const a=plano[c.sourceIndex];
+      if(a && combina(a,c)) applyCount(a,c);
+    }
+    return plano;
+  }
+
+  const groups=actions=>{
+    const out=[];
+    actions.forEach((action,index)=>{
+      const previous=out.at(-1);
+      if(previous?.verbo===action.verbo) previous.items.push({action,index});
+      else out.push({verbo:action.verbo,items:[{action,index}]});
+    });
+    return out;
+  };
+  const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
+  // The model can recognize instructions outside the fallback vocabulary.
+  // Never collapse its groups across a pause or another action absent from
+  // the source parser: structure belongs to the model, not numeric repair.
+  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')) return plano;
+  let cursor=0;
+  for(const emitted of emittedGroups){
+    const match=sourceGroups.findIndex((group,index)=>index>=cursor && group.verbo===emitted.verbo);
+    if(match<0){out.push(...emitted.items.map(x=>x.action));continue;}
+    cursor=match+1;
+    const requested=sourceGroups[match];
+    const counts=nums.filter(c=>requested.items.some(item=>item.index===c.sourceIndex));
+    if(IMPULSIVOS.has(emitted.verbo) && counts.some(c=>c.tipo.startsWith('rep:'))){
+      // Reconcile a whole consecutive impulse group against source slots.
+      // Explicit counts and separate uncounted orders both retain their place;
+      // surplus model lines are consumed, not left behind as extra jumps.
+      let modifierCursor=0;
+      requested.items.forEach((item,slot)=>{
+        const count=counts.find(c=>c.sourceIndex===item.index && combina(item.action,c));
+        let template=emitted.items[Math.min(slot,emitted.items.length-1)].action;
+        if(requested.items.length>1 && emitted.items.length!==requested.items.length){
+          // Expanded/surplus output has no stable positional slot mapping.
+          // Select only an actually emitted matching modifier; if unavailable,
+          // reject this ambiguous AI plan and let the deterministic fallback run.
+          const matching=emitted.items.findIndex((candidate,index)=>index>=modifierCursor &&
+            candidate.action.intensidade===item.action.intensidade &&
+            candidate.action.equilibrio===item.action.equilibrio);
+          if(matching<0) throw Error('Não foi possível reconciliar os modificadores das repetições');
+          modifierCursor=matching;
+          template=emitted.items[matching].action;
+        }
+        const a={...template,repetir:count?.n || 1};
+        if(count) a.corrigida='repetições explícitas: '+count.n;
+        out.push(a);
+      });
+    }else{
+      const actions=emitted.items.map(x=>({...x.action}));
+      for(const c of counts){
+        const slot=requested.items.findIndex(item=>item.index===c.sourceIndex);
+        const a=actions[Math.min(slot,actions.length-1)];
+        if(a && combina(a,c)) applyCount(a,c);
+      }
+      out.push(...actions);
+    }
+  }
+  return out;
+}
+
+function descAte(a){
+  switch(a.ate_tipo){
+    case 'passos':   return `passos:${a.ate_quantidade}`;
+    case 'bracadas': return `braçadas:${a.ate_quantidade}`;
+    case 'tempo':    return `tempo:${a.ate_quantidade}s`;
+    case 'alvo':     return `alvo:${a.ate_alvo}`;
+    case 'imediato': return 'imediato';
+    default:         return 'sempre';
+  }
+}
+
+function normalizePlan(input){
+  if(!Array.isArray(input) || input.length > MAX_ACTIONS) throw Error('O plano pode ter até 12 ações');
+  const checked = input.map(raw => {
+    if(!raw || typeof raw !== 'object' || !VERBOS.includes(raw.verbo)) throw Error('Ação inválida');
+    for(const field of ['ate_quantidade','repetir']){
+      if(raw[field] != null && (!Number.isFinite(raw[field]) || raw[field] < 0 || raw[field] > MAX_QUANTITY))
+        throw Error('Contagens devem estar entre 1 e 60');
+    }
+    const a=acao(raw.verbo,raw.intensidade,raw.equilibrio,raw.ate_tipo,
+      raw.ate_quantidade,raw.ate_alvo === 'nenhum' ? null : raw.ate_alvo);
+    a.corrigida = a.corrigida || raw.corrigida || null;
+    if(raw.preenchido) a.preenchido=raw.preenchido;
+    a.repetir = raw.repetir ?? a.repetir;
+    if(!Number.isInteger(a.repetir) || a.repetir < 1) throw Error('Repetição inválida');
+    if(['passos','bracadas'].includes(a.ate_tipo) && !Number.isInteger(a.ate_quantidade))
+      throw Error('Ciclos exigem contagens inteiras');
+    if(!IMPULSIVOS.has(a.verbo) && a.ate_tipo==='imediato'){
+      a.ate_tipo='tempo'; a.ate_quantidade=.5; a.corrigida='imediato em ação contínua → pausa curta';
+    }
+    if(!['passos','bracadas','tempo'].includes(a.ate_tipo)) a.ate_quantidade=null;
+    if(a.ate_tipo!=='alvo') a.ate_alvo=null;
+    return a;
+  });
+  const out=expandirImpulsos(checked);
+  if(out.length > MAX_ACTIONS) throw Error('O plano expandido pode ter até 12 ações');
+  return out;
+}
+function compileDeterministic(frase){
+  if(typeof frase!=='string' || frase.length > MAX_INPUT) throw Error('A ordem pode ter até 1000 caracteres');
+  const {plano,descartes}=parse(frase);
+  return {plano:normalizePlan(casarContagens(plano,frase,false)),descartes};
+}
+return {acao,parse,parsePlano,normalizePlan,compileDeterministic,casarContagens,expandirImpulsos,descAte,
+  schemaFor,SYSTEM_BASE,daIA,norm};
+}

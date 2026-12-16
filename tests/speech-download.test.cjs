@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 
-const html = readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
+const page = readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
+const html = readFileSync(new URL('../app.js', `file://${__filename}`), 'utf8');
 const source = html.slice(html.indexOf('const Rec = window.SpeechRecognition'),
   html.indexOf("$('falar').addEventListener"));
 
@@ -44,7 +45,7 @@ test('pending speech installation shows indeterminate progress, elapsed time and
   assert.match(h.$('voz').textContent, /pt-BR/);
   assert.equal(h.$('vozTempo').textContent, 'Tempo decorrido: 0s');
   // No value attribute means real indeterminate progress, not a fabricated percent.
-  const progress = html.match(/<progress\b[^>]*id="vozProgresso"[^>]*>/)?.[0];
+  const progress = page.match(/<progress\b[^>]*id="vozProgresso"[^>]*>/)?.[0];
   assert.ok(progress);
   assert.doesNotMatch(progress, /\bvalue\s*=/);
   h.advance(61000);

@@ -1,0 +1,187 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createPlanTools} from '../plan.js';
+const t=createPlanTools(['beirada','chegada']);
+
+test('DSL T1–T3 and Brazilian Portuguese variants compile without AI',()=>{
+  const cases=[
+    ['Sai correndo e na quarta passada pula alto e dá uma cambalhota',['correr','pular','cambalhota']],
+    ['corra muito rápido porque tem uma bola de pedra atrás',['correr']],
+    ['anda devagarinho até a beirada, aí para. depois pula com força',['andar','parar','pular']],
+    ['vai se arrastando 5 braçadas, levanta e corre até a chegada',['rastejar','andar','correr']]
+  ];
+  for(const [phrase,verbs] of cases)
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),verbs);
+  assert.equal(t.compileDeterministic(cases[0][0]).plano[0].ate_quantidade,4);
+  assert.equal(t.compileDeterministic(cases[1][0]).plano[0].equilibrio,'descuidado');
+  assert.equal(t.compileDeterministic(cases[2][0]).plano[0].ate_alvo,'beirada');
+});
+
+test('one final contract for compact, JSON and fallback; transport sentinels become null',()=>{
+  const compact=t.parsePlano('correr 8p\npular forte\ncorrer chegada').map(t.daIA);
+  const fallback=t.compileDeterministic('Corre 8 passos, pula forte, corre até chegada').plano;
+  const normalized=t.normalizePlan(compact);
+  const fields=a=>[a.verbo,a.intensidade,a.equilibrio,a.ate_tipo,a.ate_quantidade,a.ate_alvo];
+  assert.deepEqual(normalized.map(fields),fallback.map(fields));
+  assert.equal(normalized[1].ate_quantidade,null);
+  assert.equal(normalized[1].ate_alvo,null);
+  assert.deepEqual(t.normalizePlan(normalized),normalized);
+});
+
+test('the final boundary rejects oversized input, counts, expanded plans and rhythms',()=>{
+  assert.throws(()=>t.compileDeterministic('a'.repeat(1001)));
+  assert.throws(()=>t.normalizePlan(Array.from({length:13},()=>t.acao('correr'))));
+  assert.throws(()=>t.normalizePlan([{...t.acao('pular'),repetir:13}]));
+  assert.throws(()=>t.normalizePlan([{...t.acao('correr'),ate_tipo:'passos',ate_quantidade:61}]));
+  assert.throws(()=>t.normalizePlan([{...t.acao('correr'),ate_tipo:'passos',ate_quantidade:1.5}]));
+  assert.throws(()=>t.compileDeterministic('corre 999999 passos'));
+  assert.throws(()=>t.casarContagens([t.acao('pular')],'pula 999 vezes'));
+});
+
+test('semantic corrections are explicit and targets are scoped to the level',()=>{
+  const actions=t.normalizePlan([
+    {...t.acao('correr'),intensidade:'inventada'},
+    {...t.acao('correr'),ate_tipo:'alvo',ate_alvo:'segredo'},
+    {...t.acao('rastejar'),ate_tipo:'passos',ate_quantidade:5},
+    {...t.acao('parar'),ate_tipo:'passos',ate_quantidade:5}
+  ]);
+  assert.ok(actions.every(a=>a.corrigida));
+  assert.equal(actions[2].ate_tipo,'bracadas');
+  assert.equal(actions[3].ate_tipo,'tempo');
+});
+
+test('fallback applies explicit repetitions and numbers before final validation',()=>{
+  const result=t.compileDeterministic('pula 3 vezes');
+  assert.deepEqual(result.plano.map(a=>a.verbo),['pular','pular','pular']);
+  assert.throws(()=>t.compileDeterministic('pula 13 vezes'));
+});
+
+test('a stop duration cannot replace the preceding run destination',()=>{
+  const p=t.compileDeterministic('corre até chegada, pare por 2 segundos').plano;
+  assert.equal(p[0].ate_tipo,'alvo');
+  assert.equal(p[0].ate_alvo,'chegada');
+  assert.equal(p[1].ate_tipo,'tempo');
+  assert.equal(p[1].ate_quantidade,2);
+});
+
+test('adjacent repeated jump orders retain each count and intensity',()=>{
+  for(const second of ['forte','leve']){
+    const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';
+    const p=t.compileDeterministic(phrase).plano;
+    assert.equal(p.length,5);
+    assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco',...Array(3).fill(second==='forte'?'forte':'fraco')]);
+    const via=t.parsePlano('pular fraco\npular '+(second==='forte'?'forte':'fraco')).map(t.daIA);
+    assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
+  }
+});
+
+test('decimal seconds use both Portuguese comma and decimal point',()=>{
+  for(const number of ['2,5','2.5']){
+    const phrase='Pare por '+number+' segundos';
+    const p=t.compileDeterministic(phrase).plano;
+    assert.equal(p.length,1);
+    assert.equal(p[0].ate_tipo,'tempo');
+    assert.equal(p[0].ate_quantidade,2.5);
+    const via=t.casarContagens([t.acao('parar')],phrase);
+    assert.equal(t.normalizePlan(via)[0].ate_quantidade,2.5);
+  }
+});
+
+test('noun-based repetitions bind to jumps rather than the preceding run',()=>{
+  const p=t.compileDeterministic('Corra 4 passos, dê 3 pulos').plano;
+  assert.deepEqual(p.map(a=>a.verbo),['correr','pular','pular','pular']);
+  assert.equal(p[0].ate_quantidade,4);
+});
+
+test('model repetition correction consumes only the current source group, including surplus',()=>{
+  const phrase='Pule 2 vezes, corra 3 passos, pule 2 vezes';
+  const p=t.parsePlano('pular\npular\ncorrer 3p\npular\npular').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(p,phrase)).map(a=>a.verbo),
+    ['pular','pular','correr','pular','pular']);
+  const surplus=t.parsePlano('pular\npular\npular\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(surplus,'Pule 3 vezes')).length,3);
+});
+
+test('discarded purpose text cannot override an explicit later jump count',()=>{
+  const phrase='Corra para não dar 2 pulos, depois pule 1 vez';
+  assert.equal(t.compileDeterministic(phrase).plano.filter(a=>a.verbo==='pular').length,1);
+  const via=t.parsePlano('correr\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).filter(a=>a.verbo==='pular').length,1);
+});
+
+test('counted and separate uncounted impulse orders keep source boundaries',()=>{
+  for(const [phrase,count] of [
+    ['Pule 2 vezes, depois pule',3],
+    ['Pule, depois pule 2 vezes',3],
+    ['Pule 2 vezes, pule, pule 3 vezes',6]
+  ]){
+    const via=t.parsePlano(Array(count).fill('pular').join('\n')).map(t.daIA);
+    assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,count);
+    assert.equal(t.compileDeterministic(phrase).plano.length,count);
+  }
+});
+
+test('repeated verbs joined by e retain independent counts and modifiers',()=>{
+  const phrase='Pule leve 2 vezes e pule forte 3 vezes';
+  const p=t.compileDeterministic(phrase).plano;
+  assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco','forte','forte','forte']);
+  const via=t.parsePlano('pular fraco\npular forte').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),p.map(a=>a.intensidade));
+});
+
+test('numeric repair never merges across a model-recognized pause',()=>{
+  const phrase='Pule 2 vezes, espere, pule 3 vezes';
+  const via=t.parsePlano('pular\npular\nparar 1s\npular\npular\npular').map(t.daIA);
+  const p=t.normalizePlan(t.casarContagens(via,phrase));
+  assert.deepEqual(p.map(a=>a.verbo),['pular','pular','parar','pular','pular','pular']);
+});
+
+test('custom rhythm counts do not shift later explicit impulse slots',()=>{
+  const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
+  const p=t.compileDeterministic(phrase).plano;
+  assert.equal(p.filter(a=>a.verbo==='pular').length,3);
+});
+
+test('surplus model lines cannot hide a later explicitly different intensity',()=>{
+  const phrase='Pule leve 2 vezes, pule forte';
+  const via=t.parsePlano('pular fraco\npular fraco\npular fraco\npular forte').map(t.daIA);
+  const p=t.normalizePlan(t.casarContagens(via,phrase));
+  assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco','forte']);
+});
+
+test('a modifier referring to the jump is not another jump command',()=>{
+  const p=t.compileDeterministic('Pule e mantenha o corpo firme durante o salto').plano;
+  assert.equal(p.length,1);
+  assert.equal(p[0].equilibrio,'firme');
+});
+
+test('numeric repair never overwrites correct model modifiers with fallback defaults',()=>{
+  const phrase='Pule fraco 2 vezes, pule normal';
+  for(const transport of ['pular fraco\npular normal','pular fraco\npular fraco\npular normal']){
+    const via=t.parsePlano(transport).map(t.daIA);
+    assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),['fraco','fraco','normal']);
+  }
+});
+
+test('joined noun and verb jump commands retain both source slots',()=>{
+  const phrase='Pule 2 vezes e dê 3 pulos';
+  assert.equal(t.compileDeterministic(phrase).plano.length,5);
+  const via=t.parsePlano('pular\npular\npular\npular\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
+});
+
+test('surplus model modifier runs cannot replace repeated requested modifiers',()=>{
+  const phrase='Pule forte 2 vezes, pule forte';
+  const via=t.parsePlano('pular forte\npular forte\npular fraco').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),['forte','forte','forte']);
+});
+test('surplus normal jumps cannot erase careful balance',()=>{
+  const phrase='Pule 2 vezes, pule com cuidado';
+  const via=t.parsePlano('pular\npular\npular\npular firme').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.equilibrio),['normal','normal','firme']);
+});
+test('ambiguous expanded AI modifiers are rejected rather than guessed',()=>{
+  const phrase='Pule leve 2 vezes, pule forte';
+  const via=t.parsePlano('pular\npular\npular').map(t.daIA);
+  assert.throws(()=>t.casarContagens(via,phrase),/modificadores/);
+});
