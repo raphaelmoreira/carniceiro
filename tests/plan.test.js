@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createPlanTools} from '../plan.js';
+const t=createPlanTools(['beirada','chegada']);
+
+test('DSL T1–T3 and Brazilian Portuguese variants compile without AI',()=>{
+  const cases=[
+    ['Sai correndo e na quarta passada pula alto e dá uma cambalhota',['correr','pular','cambalhota']],
+    ['corra muito rápido porque tem uma bola de pedra atrás',['correr']],
+    ['anda devagarinho até a beirada, aí para. depois pula com força',['andar','parar','pular']],
+    ['vai se arrastando 5 braçadas, levanta e corre até a chegada',['rastejar','andar','correr']]
+  ];
+  for(const [phrase,verbs] of cases)
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),verbs);
+  assert.equal(t.compileDeterministic(cases[0][0]).plano[0].ate_quantidade,4);
+  assert.equal(t.compileDeterministic(cases[1][0]).plano[0].equilibrio,'descuidado');
+  assert.equal(t.compileDeterministic(cases[2][0]).plano[0].ate_alvo,'beirada');
+});
+
+test('one final contract for compact, JSON and fallback; transport sentinels become null',()=>{
+  const compact=t.parsePlano('correr 8p\npular forte\ncorrer chegada').map(t.daIA);
+  const fallback=t.compileDeterministic('Corre 8 passos, pula forte, corre até chegada').plano;
+  const normalized=t.normalizePlan(compact);
+  const fields=a=>[a.verbo,a.intensidade,a.equilibrio,a.ate_tipo,a.ate_quantidade,a.ate_alvo];
+  assert.deepEqual(normalized.map(fields),fallback.map(fields));
+  assert.equal(normalized[1].ate_quantidade,null);
+  assert.equal(normalized[1].ate_alvo,null);
+  assert.deepEqual(t.normalizePlan(normalized),normalized);
+});
+
+test('the final boundary rejects oversized input, counts, expanded plans and rhythms',()=>{
+  assert.throws(()=>t.compileDeterministic('a'.repeat(1001)));
+  assert.throws(()=>t.normalizePlan(Array.from({length:13},()=>t.acao('correr'))));
+  assert.throws(()=>t.normalizePlan([{...t.acao('pular'),repetir:13}]));
+  assert.throws(()=>t.normalizePlan([{...t.acao('correr'),ate_tipo:'passos',ate_quantidade:61}]));
+  assert.throws(()=>t.normalizePlan([{...t.acao('correr'),ate_tipo:'passos',ate_quantidade:1.5}]));
+  assert.throws(()=>t.compileDeterministic('corre 999999 passos'));
+  assert.throws(()=>t.casarContagens([t.acao('pular')],'pula 999 vezes'));
+});
+
+test('semantic corrections are explicit and targets are scoped to the level',()=>{
+  const actions=t.normalizePlan([
+    {...t.acao('correr'),intensidade:'inventada'},
+    {...t.acao('correr'),ate_tipo:'alvo',ate_alvo:'segredo'},
+    {...t.acao('rastejar'),ate_tipo:'passos',ate_quantidade:5},
+    {...t.acao('parar'),ate_tipo:'passos',ate_quantidade:5}
+  ]);
+  assert.ok(actions.every(a=>a.corrigida));
+  assert.equal(actions[2].ate_tipo,'bracadas');
+  assert.equal(actions[3].ate_tipo,'tempo');
+});
+
+test('fallback applies explicit repetitions and numbers before final validation',()=>{
+  const result=t.compileDeterministic('pula 3 vezes');
+  assert.deepEqual(result.plano.map(a=>a.verbo),['pular','pular','pular']);
+  assert.throws(()=>t.compileDeterministic('pula 13 vezes'));
+});

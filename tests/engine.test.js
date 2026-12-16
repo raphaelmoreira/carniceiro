@@ -1,0 +1,101 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {FASES,GROUND,validateLevel,wordBudget,wordCount} from '../levels.js';
+import {createPlanTools} from '../plan.js';
+import {createSimulation,DT} from '../engine.js';
+import {createClock} from '../clock.js';
+import {run} from '../sim.js';
+
+const flat={id:'test',version:1,nome:'Teste',folga:10,obstaculos:[],
+  zones:{chegada:{x0:10000,x1:10100,aberta:true}}};
+const tools=createPlanTools(['chegada']);
+const action=(v,i='normal',type='sempre',q=null)=>tools.acao(v,i,'normal',type,q);
+
+for(const level of FASES){
+  test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
+    validateLevel(level);
+    assert.ok(wordCount(level.example)<=wordBudget(level));
+    const {plano}=createPlanTools(Object.keys(level.zones)).compileDeterministic(level.example);
+    const result=run(plano,{level});
+    assert.match(result.verdict,/^chegou/);
+    assert.ok(result.t<30);
+  });
+}
+
+test('Node harness is exactly equivalent to direct browser-engine ticks',()=>{
+  const plan=tools.compileDeterministic(FASES[0].example).plano;
+  const original=structuredClone(plan);
+  const direct=createSimulation(FASES[0],plan);
+  const node=run(plan);
+  while(direct.state().running) direct.step();
+  assert.deepEqual(structuredClone(direct.state()),structuredClone(node.simulation.state()));
+  assert.deepEqual(plan,original,'engine never edits caller plan');
+  assert.deepEqual(direct.acceptedPlan,original);
+});
+
+test('independent attempts and interleaved worlds remain deterministic',()=>{
+  const plan=tools.compileDeterministic(FASES[0].example).plano;
+  const a=createSimulation(FASES[0],plan),b=createSimulation(FASES[0],plan);
+  const other=createSimulation(flat,[action('rastejar')]);
+  while(a.state().running){a.step();other.step();b.step();}
+  assert.deepEqual(structuredClone(a.state()),structuredClone(b.state()));
+});
+
+test('death is terminal and never turns into a win',()=>{
+  const r=run([action('correr')]);
+  assert.equal(r.verdict,'morreu nos espinhos');
+  const before=structuredClone(r.simulation.state());
+  for(let i=0;i<60;i++) r.simulation.step();
+  assert.deepEqual(structuredClone(r.simulation.state()),before);
+});
+
+test('crawl strokes complete by cycle; repeated impulses all actually fire',()=>{
+  const crawl=run([action('rastejar','normal','bracadas',4),action('parar','normal','tempo',1)],{level:flat});
+  assert.equal(crawl.status[0],'ok');
+  assert.equal(crawl.totals.bracadas,4);
+  const jumps=run([action('pular'),action('pular'),action('pular')],{level:flat});
+  assert.deepEqual(jumps.status,['ok','ok','ok']);
+  assert.equal(jumps.totals.impulsos,3);
+  assert.ok(jumps.dur.every(t=>t>=.28));
+});
+
+test('vague nonfinal action advances; an already-reached target is visible',()=>{
+  const r=run([action('andar'),action('parar','normal','tempo',1)],{level:flat});
+  assert.deepEqual(r.status,['ok','ok']);
+  const level={...flat,zones:{chegada:{x0:1,x1:2}}};
+  const s=createSimulation(level,[{...action('correr'),ate_tipo:'alvo',ate_alvo:'chegada'},action('parar')]);
+  // A target behind the actor cannot accidentally count as reached.
+  for(let i=0;i<12;i++)s.step();
+  assert.equal(s.state().runner.i,0);
+});
+
+test('clock produces identical world states at 30, 60 and 120 Hz',()=>{
+  const worlds=[30,60,120].map(hz=>{
+    const sim=createSimulation(flat,[action('correr')]);
+    const clock=createClock(sim.step);
+    clock.advance(0);
+    for(let frame=1;frame<=hz*3;frame++)clock.advance(frame*1000/hz);
+    return structuredClone(sim.state());
+  });
+  assert.deepEqual(worlds[0],worlds[1]);
+  assert.deepEqual(worlds[1],worlds[2]);
+  assert.ok(Math.abs(worlds[0].elapsed-3)<DT);
+});
+
+test('clock pauses hidden time and bounds catch-up',()=>{
+  let ticks=0;
+  const clock=createClock(()=>ticks++);
+  clock.advance(0);clock.advance(1000/60);
+  assert.equal(ticks,1);
+  clock.advance(60000,true);clock.advance(120000);
+  assert.equal(ticks,1);
+  assert.equal(clock.advance(130000),8);
+  clock.reset();clock.advance(140000);
+  assert.equal(ticks,9);
+});
+
+test('level authoring rejects missing arrival and invalid geometry',()=>{
+  assert.throws(()=>validateLevel({...flat,zones:{}}));
+  assert.throws(()=>validateLevel({...flat,obstaculos:[{tipo:'vao',x0:5,x1:4,fundo:GROUND}]}));
+  assert.equal(new Set(FASES.map(f=>f.id)).size,FASES.length);
+});

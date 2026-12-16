@@ -1,4 +1,4 @@
-const {run, acao} = require('./sim');
+import {run,acao} from './sim.js';
 const F = (v,i,t,q,a) => acao(v,i,'normal',t,q,a);
 const casos = {
   'T1 original (quarta, alto=forte, com cambalhota)':
