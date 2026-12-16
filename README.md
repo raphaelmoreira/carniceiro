@@ -63,6 +63,51 @@ repositório não inclui token. O modelo do Edge tem requisitos próprios de sis
 GPU e disco. Nos dois navegadores, políticas administrativas ou configurações
 podem impedir o uso; a versão sozinha não comprova suporte.
 
+### Ativar no Chrome
+
+1. Atualize o Chrome desktop e abra o [jogo em HTTPS](https://raphaelmoreira.github.io/carniceiro/).
+   Em dispositivos compatíveis, a Prompt API básica está disponível desde o
+   Chrome 148 sem token de origin trial ou flags adicionais.
+2. Se o diagnóstico mostrar **API ausente**, abra `chrome://flags` e procure
+   **Prompt API for Gemini Nano** (`chrome://flags/#prompt-api-for-gemini-nano`).
+   Se essa flag existir na sua versão/canal, selecione **Enabled** e clique em
+   **Relaunch** para reiniciar o navegador.
+3. Se a flag não existir ou a API continuar ausente, confira os requisitos acima
+   e `chrome://on-device-internals`; a ausência da flag não significa que a API
+   precise dela em versões atuais. Políticas podem ser consultadas em
+   `chrome://policy`.
+4. Volte ao jogo e siga **Confirmar e baixar o modelo**, abaixo.
+
+### Ativar no Edge
+
+1. Atualize o Edge desktop para a versão 158 ou posterior (159+ no Linux).
+2. Abra `edge://flags` e procure **Prompt API**.
+3. Na flag **Prompt API**, selecione **Enabled** e clique em **Restart** para
+   reiniciar o Edge.
+4. Confira **Configurações → Copilot e IA → IA no dispositivo**: a opção deve estar
+   habilitada. Em `edge://on-device-internals`, confira o estado do modelo e
+   **Device performance class**; a documentação exige **Medium** ou superior.
+5. Reabra o [jogo em HTTPS](https://raphaelmoreira.github.io/carniceiro/) e siga a
+   confirmação abaixo.
+
+O autor do projeto confirmou o funcionamento no Edge 159 em Windows após ativar
+a flag. **Esse caminho não exige token**: habilita o recurso somente no navegador
+em que a flag foi alterada, não para todos os visitantes do site. A ativação no
+Chrome do autor ainda não foi confirmada.
+
+### Confirmar e baixar o modelo
+
+1. No jogo, abra **Como ligar → Verificar de novo** e depois **Diagnosticar**.
+   O diagnóstico deve deixar de mostrar `LanguageModel: AUSENTE`.
+2. Se o modelo estiver **não baixado**, clique em **Baixar modelo** e aguarde o
+   download; se estiver **baixando…**, aguarde até ficar **pronto**.
+3. Se a API existir, mas o modelo estiver **indisponível neste dispositivo**,
+   confira hardware, espaço livre, rede sem limite de dados e políticas do
+   navegador. Ativar a flag não elimina esses requisitos.
+4. Com o modelo pronto, envie uma ordem e confira que o jogo usou a IA local,
+   não apenas o compilador determinístico; o modo automático pode usar o fallback
+   quando a IA não responde ou retorna um plano inválido.
+
 **API ausente não significa modelo não baixado.** Sem `LanguageModel`, o site não
 pode iniciar o download. A ajuda desabilita esse botão e o diagnóstico distingue
 API ausente, modelo indisponível, download pendente, contexto inseguro e falha de
