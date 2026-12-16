@@ -162,3 +162,10 @@ test('numeric repair never overwrites correct model modifiers with fallback defa
     assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),['fraco','fraco','normal']);
   }
 });
+
+test('joined noun and verb jump commands retain both source slots',()=>{
+  const phrase='Pule 2 vezes e dê 3 pulos';
+  assert.equal(t.compileDeterministic(phrase).plano.length,5);
+  const via=t.parsePlano('pular\npular\npular\npular\npular').map(t.daIA);
+  assert.equal(t.normalizePlan(t.casarContagens(via,phrase)).length,5);
+});

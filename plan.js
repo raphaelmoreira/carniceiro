@@ -152,7 +152,8 @@ function splitClauses(t){
             const parts=cl.split(/\be\s+/),out=[];
             for(const part of parts){
               const previous=out.at(-1);
-              const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && part.match(re)?.index===0);
+              const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
+              const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
               if(!previous || repeated) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
