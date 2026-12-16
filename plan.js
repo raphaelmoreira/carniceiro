@@ -148,7 +148,16 @@ const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\b
 
 function splitClauses(t){
   return t.split(/[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/)
-          .map(s=>s.trim()).filter(Boolean);
+          .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
+            const parts=cl.split(/\be\s+/),out=[];
+            for(const part of parts){
+              const previous=out.at(-1);
+              const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && re.test(part));
+              if(!previous || repeated) out.push(part);
+              else out[out.length-1]=previous+' e '+part;
+            }
+            return out;
+          });
 }
 
 function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre', ate_quantidade=null, ate_alvo=null){

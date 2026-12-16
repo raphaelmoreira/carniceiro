@@ -120,3 +120,11 @@ test('counted and separate uncounted impulse orders keep source boundaries',()=>
     assert.equal(t.compileDeterministic(phrase).plano.length,count);
   }
 });
+
+test('repeated verbs joined by e retain independent counts and modifiers',()=>{
+  const phrase='Pule leve 2 vezes e pule forte 3 vezes';
+  const p=t.compileDeterministic(phrase).plano;
+  assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco','forte','forte','forte']);
+  const via=t.parsePlano('pular fraco\npular forte').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),p.map(a=>a.intensidade));
+});
