@@ -450,16 +450,25 @@ function casarContagens(plano, frase, collapseRepetitions=true){
       // Reconcile a whole consecutive impulse group against source slots.
       // Explicit counts and separate uncounted orders both retain their place;
       // surplus model lines are consumed, not left behind as extra jumps.
+      const modifierRuns=emitted.items.filter((candidate,index,items)=>index===0 ||
+        candidate.action.intensidade!==items[index-1].action.intensidade ||
+        candidate.action.equilibrio!==items[index-1].action.equilibrio);
       let expandedOffset=0;
       requested.items.forEach((item,slot)=>{
         const count=counts.find(c=>c.sourceIndex===item.index && combina(item.action,c));
         let templateIndex=emitted.items.length===requested.items.length ? slot
           : Math.min(expandedOffset,emitted.items.length-1);
-        const matching=emitted.items.findIndex((candidate,index)=>index>=templateIndex &&
-          candidate.action.intensidade===item.action.intensidade &&
-          candidate.action.equilibrio===item.action.equilibrio);
-        if(matching>=0) templateIndex=matching;
-        const a={...emitted.items[templateIndex].action,repetir:count?.n || 1};
+        // Never replace a model's one-to-one modifier mapping with a
+        // fallback default. Distinct model modifier runs are also slots.
+        let template=emitted.items[templateIndex].action;
+        if(modifierRuns.length===requested.items.length) template=modifierRuns[slot].action;
+        else if(emitted.items.length!==requested.items.length && item.action.intensidade!=='normal'){
+          const matching=emitted.items.findIndex((candidate,index)=>index>=templateIndex &&
+            candidate.action.intensidade===item.action.intensidade &&
+            candidate.action.equilibrio===item.action.equilibrio);
+          if(matching>=0) template=emitted.items[matching].action;
+        }
+        const a={...template,repetir:count?.n || 1};
         if(count) a.corrigida='repetições explícitas: '+count.n;
         out.push(a);
         expandedOffset+=a.repetir;

@@ -154,3 +154,11 @@ test('a modifier referring to the jump is not another jump command',()=>{
   assert.equal(p.length,1);
   assert.equal(p[0].equilibrio,'firme');
 });
+
+test('numeric repair never overwrites correct model modifiers with fallback defaults',()=>{
+  const phrase='Pule fraco 2 vezes, pule normal';
+  for(const transport of ['pular fraco\npular normal','pular fraco\npular fraco\npular normal']){
+    const via=t.parsePlano(transport).map(t.daIA);
+    assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),['fraco','fraco','normal']);
+  }
+});
