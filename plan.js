@@ -152,7 +152,8 @@ const RE_EQ = [
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
-const RE_CLAUSE_BREAK = /[,;]+|(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
+const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
+const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
@@ -369,8 +370,10 @@ function expandirImpulsos(plano){
 // condições de passos que o modelo já declarou, salvo um ordinal que marca o salto.
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
+const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
+const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
-  '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_VERBO.find(([,v])=>v==='pular')[0].source + ')';
+  '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_PULAR.source + ')';
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
@@ -441,7 +444,7 @@ function contagensDaFrase(f){
       if(tipo==='passos'){
         const context=stepCountContext(stepText,m.index,end);
         const sourceIndex=context.verbo ? parse(normalized.slice(0,context.end)).plano.length-1 : -1;
-        const trechoOrdinal=ordinal ? splitClauses(stepText.slice(0,m.index)).at(-1) ?? '' : '';
+        const trechoOrdinal=ordinal ? stepText.slice(0,m.index).split(RE_ORDINAL_COMMAND_BREAK).at(-1) : '';
         out.push({n,tipo,verbo:context.verbo,sourceIndex,ordinal,trechoOrdinal});
         continue;
       }

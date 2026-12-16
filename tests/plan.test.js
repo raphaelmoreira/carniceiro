@@ -350,6 +350,12 @@ test('a destination requested only after the jump cannot protect an extra pre-ju
   }
 });
 
+test('a pre-jump destination remains explicit across a comma',()=>{
+  const phrase='Até a beirada, corre e na oitava passada pula alto, depois corre até a chegada';
+  const via=t.parsePlano('correr\ncorrer beirada\npular alto\ncorrer chegada').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
 test('mixed run repair preserves the counted run when the ordinal slot has an explicit timer',()=>{
   const phrase='Corra por 2 segundos e na oitava passada pule';
   const via=t.parsePlano('correr\ncorrer 8p\npular').map(t.daIA);
