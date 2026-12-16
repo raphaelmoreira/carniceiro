@@ -380,7 +380,7 @@ function contagensDaFrase(f){
       if(tipo==='rep:cambalhota') verbo='cambalhota';
       const clause=prefix.slice(last);
       const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
-      const sourceIndex=parse(text.slice(0,m.index+m[0].length)).plano.length-1;
+      const sourceIndex=parse(norm(f).slice(0,m.index+m[0].length)).plano.length-1;
       out.push({n,tipo,verbo,intensidade,sourceIndex});
     }
   }

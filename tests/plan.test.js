@@ -135,3 +135,9 @@ test('numeric repair never merges across a model-recognized pause',()=>{
   const p=t.normalizePlan(t.casarContagens(via,phrase));
   assert.deepEqual(p.map(a=>a.verbo),['pular','pular','parar','pular','pular','pular']);
 });
+
+test('custom rhythm counts do not shift later explicit impulse slots',()=>{
+  const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
+  const p=t.compileDeterministic(phrase).plano;
+  assert.equal(p.filter(a=>a.verbo==='pular').length,3);
+});
