@@ -198,6 +198,29 @@ test('step counts stay attached across joined modifiers and intervening verbless
   }
 });
 
+test('advance takes its own step count without replacing the run duration',()=>{
+  for(const verb of ['avance','avançar']){
+    const phrase=`Corra por 1 segundo, ${verb}, só 8 passos`;
+    const via=t.parsePlano('correr 1s\nandar 1s').map(t.daIA);
+    for(const p of [t.casarContagens(via,phrase),t.compileDeterministic(phrase).plano]){
+      assert.deepEqual(p.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+        ['correr','tempo',1],['andar','passos',8]
+      ]);
+    }
+  }
+});
+
+test('step repair cannot replace an explicitly timed run',()=>{
+  for(const [phrase,transport] of [
+    ['Corra por 2 segundos, só 8 passos, pule','correr 1s\npular'],
+    ['Corra por 2 segundos, só 8 passos, pule, se abaixe','correr 2s\npular'],
+    ['Corra por dois segundos, só 8 passos','correr 1s']
+  ]){
+    const [a]=t.casarContagens(t.parsePlano(transport).map(t.daIA),phrase);
+    assert.deepEqual([a.ate_tipo,a.ate_quantidade],['tempo',2]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;

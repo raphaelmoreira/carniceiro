@@ -130,7 +130,7 @@ const RE_VERBO = [
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
   [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
-  [/\b(and|caminh|levant|marcha)\w*/, 'andar'],
+  [/\b(and|caminh|levant|marcha|avanc)\w*/, 'andar'],
 ];
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
@@ -444,6 +444,8 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
   if(!nums.length) return plano;
   const source=parse(frase).plano;
+  const timedSlots=new Set(nums.filter(c=>c.tipo==='tempo' && c.verbo===source[c.sourceIndex]?.verbo)
+    .map(c=>c.sourceIndex));
 
   const applyCount=(a,c)=>{
     if(collapseRepetitions && a.ate_tipo==='passos') return a;
@@ -453,6 +455,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
     }
     const tipo=a.verbo==='rastejar' && c.tipo==='passos' ? 'bracadas'
       : (a.verbo==='correr'||a.verbo==='andar') && c.tipo==='bracadas' ? 'passos' : c.tipo;
+    if(tipo==='passos' && timedSlots.has(c.sourceIndex)) return a;
     if(a.ate_tipo!==tipo || a.ate_quantidade!==c.n)
       a.corrigida='contagem explícita: '+c.n+' '+c.tipo;
     a.ate_tipo=tipo;a.ate_quantidade=c.n;a.ate_alvo=null;
