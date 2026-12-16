@@ -434,9 +434,13 @@ function casarContagens(plano, frase, collapseRepetitions=true){
     });
     return out;
   };
-  const sourceGroups=groups(source),out=[];
+  const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
+  // The model can recognize instructions outside the fallback vocabulary.
+  // Never collapse its groups across a pause or another action absent from
+  // the source parser: structure belongs to the model, not numeric repair.
+  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')) return plano;
   let cursor=0;
-  for(const emitted of groups(plano)){
+  for(const emitted of emittedGroups){
     const match=sourceGroups.findIndex((group,index)=>index>=cursor && group.verbo===emitted.verbo);
     if(match<0){out.push(...emitted.items.map(x=>x.action));continue;}
     cursor=match+1;

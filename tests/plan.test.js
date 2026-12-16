@@ -128,3 +128,10 @@ test('repeated verbs joined by e retain independent counts and modifiers',()=>{
   const via=t.parsePlano('pular fraco\npular forte').map(t.daIA);
   assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.intensidade),p.map(a=>a.intensidade));
 });
+
+test('numeric repair never merges across a model-recognized pause',()=>{
+  const phrase='Pule 2 vezes, espere, pule 3 vezes';
+  const via=t.parsePlano('pular\npular\nparar 1s\npular\npular\npular').map(t.daIA);
+  const p=t.normalizePlan(t.casarContagens(via,phrase));
+  assert.deepEqual(p.map(a=>a.verbo),['pular','pular','parar','pular','pular','pular']);
+});
