@@ -64,6 +64,36 @@ test('a stop duration cannot replace the preceding run destination',()=>{
   assert.equal(p[1].ate_quantidade,2);
 });
 
+test('a negated movement is not an action in the deterministic plan',()=>{
+  for(const phrase of ['Espere por 2 segundos sem pular','Não pule, espere por 2 segundos']){
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['parar','tempo',2]]);
+  }
+  assert.deepEqual(t.compileDeterministic('Corre sem parar').plano.map(a=>a.verbo),['correr']);
+});
+
+test('waiting after a walk does not take the destination from the walk',()=>{
+  const {plano}=t.compileDeterministic('Ande até a beirada e espere');
+  assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[
+    ['andar','alvo','beirada'],['parar','tempo',null]
+  ]);
+});
+
+test('counts on negated actions do not overwrite the preceding action',()=>{
+  const phrase='Ande por 2 segundos, não rasteje por 5 segundos';
+  const fields=a=>[a.verbo,a.ate_tipo,a.ate_quantidade];
+  assert.deepEqual(t.compileDeterministic(phrase).plano.map(fields),[['andar','tempo',2]]);
+  const via=t.parsePlano('andar 2s').map(t.daIA);
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(fields),[['andar','tempo',2]]);
+});
+
+test('sem parar does not suppress an explicit repetition count',()=>{
+  const phrase='Pule sem parar 3 vezes';
+  const via=t.parsePlano('pular').map(t.daIA);
+  assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),Array(3).fill('pular'));
+  assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(a=>a.verbo),Array(3).fill('pular'));
+});
+
 test('adjacent repeated jump orders retain each count and intensity',()=>{
   for(const second of ['forte','leve']){
     const phrase='Pule leve 2 vezes, pule '+second+' 3 vezes';

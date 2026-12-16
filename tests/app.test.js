@@ -43,6 +43,12 @@ test('app boots without AI, executes the shared engine, and switching views pres
   await get('run').events.click();
   assert.match(get('plan').innerHTML,/Correr por 8 passos/);
   assert.doesNotMatch(get('plan').innerHTML,/passos:8/);
+  get('frase').value='Pule.';
+  get('frase').events.input();
+  const captured=vm.runInContext('snapshot()',ctx);
+  assert.equal(captured.frase,levels.FASES[0].example);
+  assert.equal(captured.palavras,`${levels.wordCount(levels.FASES[0].example)}/14`);
+  assert.equal(captured.replay.plan[0].verbo,'correr');
   const before=vm.runInContext('simulation',ctx);
   get('viewMode').events.click();
   assert.equal(document.body.dataset.mode,'blueprint');

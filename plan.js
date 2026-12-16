@@ -124,15 +124,20 @@ const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/\s+/g,' ').trim();
 
-const RE_VERBO = [
+const PADROES_VERBO = [
   [/\b(cambalhot|mortal|rolament|estrel|pirueta|giro)\w*/, 'cambalhota'],
   [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
   [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
-  [/\bpar(a|e|ar|ando|ada)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\bfic(a|ar) parad/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
+const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
+const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
+  [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
+const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
+  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
@@ -269,6 +274,7 @@ function parse(frase){
     // rastejando, `passos` só correndo ou andando. No verbo errado, deadlock.
     const compat = v => ate_tipo==='bracadas' ? v==='rastejar'
                       : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
+                      : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
                       : !IMPULSIVOS.has(v);
     let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
@@ -401,6 +407,10 @@ function contagensDaFrase(f){
   const text=normalized.replace(RE_PROPOSITO,match=>' '.repeat(match.length));
   const stepText=text.replace(/(\d),(\d)/g,'$1.$2');
   for(const m of text.matchAll(RE_CONTAGEM)){
+    const prefix=text.slice(0,m.index);
+    const clausePrefix=prefix.split(RE_STEP_CLAUSE_BREAK).at(-1);
+    const negado=[...clausePrefix.matchAll(RE_VERBO_NEGADO)].at(-1);
+    if(negado && negado.index>(findCountVerb(clausePrefix)?.index ?? -1)) continue;
     const n = /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
     const u = m[2];
     let tipo;
@@ -421,7 +431,7 @@ function contagensDaFrase(f){
         continue;
       }
       const verbo=tipo==='rep:pular' ? 'pular' : tipo==='rep:cambalhota' ? 'cambalhota'
-        : findCountVerb(text.slice(0,m.index))?.verbo ?? null;
+        : findCountVerb(prefix)?.verbo ?? null;
       const sourceIndex=parse(normalized.slice(0,end)).plano.length-1;
       out.push({n,tipo,verbo,sourceIndex});
     }
