@@ -384,7 +384,8 @@ function playerAction(a){
     case 'bracadas': condicao = 'por '+quantidade+(a.ate_quantidade===1 ? ' braçada' : ' braçadas'); break;
     case 'tempo': condicao = 'por '+quantidade+(a.ate_quantidade===1 ? ' segundo' : ' segundos'); break;
     case 'alvo': condicao = 'até “'+a.ate_alvo+'”'; break;
-    case 'sempre': condicao = 'até a tentativa terminar'; break;
+    // O motor ainda pode preencher movimentos vagos quando entrarem em execução.
+    case 'sempre': break;
   }
   const equilibrio = {firme:'com cuidado', descuidado:'sem cuidado'}[a.equilibrio] || '';
   return [verbo,intensidade,condicao,equilibrio].filter(Boolean).join(' ');

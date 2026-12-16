@@ -65,6 +65,12 @@ test('app boots without AI, executes the shared engine, and switching views pres
   await get('run').events.click();
   assert.match(get('inputFeedback').textContent,/Não entendi/);
   assert.doesNotMatch(get('inputFeedback').textContent,/8 passos/);
+  // A queued vague movement gets its limit only when the engine starts it.
+  get('frase').value='Corre 8 passos, anda e pula';
+  await get('run').events.click();
+  assert.equal(vm.runInContext('runner.plano[1].ate_tipo',ctx),'sempre');
+  assert.match(get('plan').innerHTML,/Andar/);
+  assert.doesNotMatch(get('plan').innerHTML,/Andar até a tentativa terminar/);
   get('fase').events.change({target:{value:'1'}});
   assert.equal(vm.runInContext('simulation.levelId',ctx),'vao-bloco');
   get('example').events.click();
