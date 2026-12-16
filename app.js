@@ -237,7 +237,7 @@ async function compile(frase){
 
 
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
-const css = getComputedStyle(document.documentElement);
+const css = getComputedStyle(document.body);
 const col = n => css.getPropertyValue(n).trim();
 
 let camX = 0;
@@ -258,7 +258,7 @@ function draw(){
   const x0g = Math.floor(camX/20)*20, x1g = camX + w;
   for(let x=x0g;x<=x1g;x+=20){ g.moveTo(x,0); g.lineTo(x,h); }
   for(let y=0;y<=h;y+=20){ g.moveTo(camX,y); g.lineTo(x1g,y); }
-  if(blueprint) g.stroke();
+  g.stroke();
 
   const G2 = GROUND/S;
 
@@ -268,7 +268,7 @@ function draw(){
   g.font = labelSize+'px "IBM Plex Mono", monospace';
   for(const n of Object.keys(ZONES)){
     const z = ZONES[n];
-    g.fillStyle = 'rgba(31,73,199,.09)';
+    g.fillStyle = col('--zone');
     g.fillRect(z.x0/S, G2-56, (z.x1-z.x0)/S, 56);
     g.fillStyle = col('--trace');
     const labelWidth = g.measureText(n)?.width || 0;
@@ -309,7 +309,7 @@ function draw(){
   // blocos a meia altura
   for(const o of OBSTACULOS.filter(o => o.tipo === 'teto')){
     const a = o.x0/S, b = o.x1/S, base = (GROUND - o.vao)/S;
-    g.fillStyle = 'rgba(20,23,19,.10)';
+    g.fillStyle = col('--obstacle');
     g.fillRect(a, 0, b-a, base);
     g.strokeStyle = col('--rule'); g.lineWidth = 1.4;
     g.beginPath(); g.moveTo(a, 0); g.lineTo(a, base); g.lineTo(b, base); g.lineTo(b, 0); g.stroke();

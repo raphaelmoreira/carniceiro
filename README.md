@@ -154,7 +154,8 @@ barra de voz mostra atividade, não uma estimativa de quanto falta.
 
 ## Jogador e blueprint
 
-A URL padrão abre a experiência do jogador: cena com marcos nomeados e rastro,
+A URL padrão abre a experiência do jogador no visual blueprint azul, com
+papel quadriculado, traços claros e cena com marcos nomeados e rastro,
 objetivo, ordem, resultado e controles. **O que ele entendeu** mostra o plano aceito
 em linguagem simples e acompanha cada ação, sem expor diagnósticos técnicos.
 O campo começa vazio: exemplos prontos ficam somente no blueprint.
