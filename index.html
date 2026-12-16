@@ -148,6 +148,9 @@
   .discard code{font-family:"IBM Plex Mono",monospace;font-size:11.5px;background:var(--panel);padding:1px 4px}
   .empty{padding:14px 0;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
   .note{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;max-width:62ch}
+  .voz-download{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5}
+  .voz-download progress{display:block;width:100%;max-width:320px;height:8px;margin-bottom:5px;accent-color:var(--trace)}
+  .voz-download small{display:block}
 </style>
 
 </head>
@@ -243,7 +246,12 @@
       <label class="field" for="frase">Instrução do jogador
         <span id="contaPal" class="palavras">—</span></label>
       <textarea id="frase" spellcheck="false">Corre e na oitava passada pula alto. depois corre até a chegada</textarea>
-      <div class="voz" id="voz"></div>
+      <div class="voz" id="voz" role="status" aria-live="polite"></div>
+      <div class="voz-download" id="vozDownload" hidden>
+        <progress id="vozProgresso" aria-label="Instalação do pacote de voz" aria-describedby="vozDownloadInfo"></progress>
+        <span id="vozTempo" aria-live="off"></span>
+        <small id="vozDownloadInfo">O navegador não informa a porcentagem. A instalação pode levar alguns minutos; você pode continuar digitando.</small>
+      </div>
       <div class="row">
         <button id="run">Executar</button>
         <button id="falar" class="ghost">Falar</button>
@@ -1821,6 +1829,7 @@ FASES.forEach((f,i) => {
 $('fase').addEventListener('change', e => carregarFase(+e.target.value));
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, ouvindo = false, modoVoz = null;
+let downloadVozEmCurso = false;
 
 const LANGS = ['pt-BR', 'pt-PT', 'pt'];
 
@@ -1843,15 +1852,47 @@ async function sondarVoz(){
 }
 
 async function baixarPacoteVoz(lang){
-  $('voz').innerHTML = 'baixando pacote de voz de <b>' + lang + '</b>…';
+  if(downloadVozEmCurso) return false;
+  if(!Rec || typeof Rec.install !== 'function'){
+    $('voz').textContent = 'Este navegador não oferece instalação de pacotes de voz.';
+    return false;
+  }
+  downloadVozEmCurso = true;
+  $('falar').disabled = true;
+  $('falar').textContent = 'Instalando voz…';
+  $('voz').textContent = 'Baixando/instalando pacote de voz de ' + lang + '…';
+  $('vozDownload').hidden = false;
+  const inicio = Date.now();
+  const atualizarTempo = () => {
+    const segundos = Math.floor((Date.now() - inicio) / 1000);
+    const tempo = segundos < 60 ? segundos + 's'
+      : Math.floor(segundos / 60) + 'min ' + segundos % 60 + 's';
+    $('vozTempo').textContent = 'Tempo decorrido: ' + tempo;
+  };
+  atualizarTempo();
+  // SpeechRecognition.install() não fornece bytes nem eventos de progresso.
+  // Sem value, o <progress> é indeterminado: não inventamos uma porcentagem.
+  const timer = setInterval(atualizarTempo, 1000);
   try{
     const ok = await Rec.install({langs:[lang], processLocally:true});
-    $('voz').innerHTML = ok ? 'pacote instalado' : 'o navegador recusou o download';
-  }catch(e){ $('voz').innerHTML = 'download falhou: ' + String(e.message||e).slice(0,80); }
-  modoVoz = await sondarVoz();
+    modoVoz = ok ? {lang, local:true, estado:'no dispositivo'} : null;
+    $('voz').textContent = ok ? 'Pacote de voz instalado.' : 'O navegador não instalou o pacote de voz. Tente novamente.';
+    return !!ok;
+  }catch(e){
+    modoVoz = null;
+    $('voz').textContent = 'Download de voz falhou: ' + String(e.message||e).slice(0,80);
+    return false;
+  }finally{
+    clearInterval(timer);
+    $('vozDownload').hidden = true;
+    $('falar').disabled = false;
+    $('falar').textContent = 'Falar';
+    downloadVozEmCurso = false;
+  }
 }
 
 async function iniciarVoz(){
+  if(downloadVozEmCurso) return;
   if(!Rec){ $('voz').innerHTML = 'reconhecimento de voz indisponível neste navegador'; return; }
   if(ouvindo){ rec.stop(); return; }
 
@@ -1861,8 +1902,9 @@ async function iniciarVoz(){
     return;
   }
   if(modoVoz.precisaBaixar){
-    await baixarPacoteVoz(modoVoz.lang);
-    if(modoVoz && modoVoz.precisaBaixar) return;
+    if(await baixarPacoteVoz(modoVoz.lang))
+      $('voz').textContent = 'Pacote de voz instalado. Clique em Falar quando quiser começar.';
+    return;
   }
 
   rec = new Rec();
