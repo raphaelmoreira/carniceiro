@@ -10,9 +10,8 @@ function section(start, end){
   assert.ok(a >= 0 && b > a, `Missing integration section: ${start}`);
   return html.slice(a, b);
 }
-const integration = section("let modelStatus =", 'function parsePlano(');
+const compiler = section('const VERBOS', '/* ============================================================\n   5. FÍSICA');
 const controls = section("$('baixar').addEventListener", '// conta só palavras');
-const compiler = section('async function compile(frase)', '/* ============================================================');
 
 function harness({api, edge = false, secure = true, policy, fastTimeout = false} = {}){
   const elements = new Map();
@@ -32,12 +31,10 @@ function harness({api, edge = false, secure = true, policy, fastTimeout = false}
     navigator:{userAgent:edge ? 'Chrome/159.0.0.0 Edg/159.0.0.0' : 'Chrome/159.0.0.0', platform:'Linux'},
     location:{origin:'https://raphaelmoreira.github.io'},
     document:{featurePolicy:policy, querySelectorAll:() => [], querySelector:() => ({value:'auto'})},
-    SYSTEM_BASE:'Alvos: ALVOS. Exemplo: ALVO1', MANIFEST:['chegada'],
-    norm:s => s, ultimoErroModelo:null, ultimaLatencia:0, latencias:[],
-    parse:() => ({plano:[{verbo:'correr'}], descartes:[]}), expandirImpulsos:p => p
+    MANIFEST:['chegada'], ultimoErroModelo:null, ultimaLatencia:0, latencias:[]
   });
   vm.runInContext('self = window = top = globalThis;', ctx);
-  vm.runInContext(integration + controls + compiler, ctx);
+  vm.runInContext(compiler + controls, ctx);
   return {ctx, $, run:js => vm.runInContext(js, ctx)};
 }
 
@@ -145,4 +142,55 @@ test('download failure releases both controls and shows a readable error', async
   assert.equal(h.$('baixar2').disabled, false);
   assert.match(h.$('mout').textContent, /NotAllowedError/);
   assert.match(h.$('mout').textContent, /continua disponível sem IA/);
+});
+
+for(const edge of [false, true]){
+  for(const schema of [false, true]){
+    test(`${edge ? 'Edge' : 'Chrome'}: real compiler accepts ${schema ? 'schema JSON' : 'compact output'} without silently falling back`, async () => {
+      let calls = 0;
+      const resposta = schema ? JSON.stringify([
+        {verbo:'correr', intensidade:'normal', equilibrio:'normal', ate_tipo:'passos', ate_quantidade:8, ate_alvo:'nenhum'},
+        {verbo:'pular', intensidade:'forte', equilibrio:'normal', ate_tipo:'imediato', ate_quantidade:0, ate_alvo:'nenhum'},
+        {verbo:'correr', intensidade:'normal', equilibrio:'normal', ate_tipo:'alvo', ate_quantidade:0, ate_alvo:'chegada'}
+      ]) : 'correr 8p\npular forte\ncorrer chegada';
+      const h = harness({edge, api:{availability:async () => 'available', create:async () => ({
+        prompt:async (text, options) => {
+          calls++;
+          assert.equal(!!options.responseConstraint, schema);
+          return resposta;
+        }, destroy(){}
+      })}});
+      h.$('usarSchema').checked = schema;
+      await h.ctx.checkModel();
+      const result = await h.ctx.compile('corre 8 passos, pula forte e corre até a chegada');
+      assert.match(result.fonte, edge ? /^IA local do Edge/ : /^IA local/);
+      assert.equal(h.ctx.ultimoErroModelo, null);
+      assert.deepEqual(Array.from(result.plano, a => a.verbo), ['correr','pular','correr']);
+      assert.equal(result.plano[0].ate_tipo, 'passos');
+      assert.equal(result.plano[0].ate_quantidade, 8);
+      assert.equal(result.plano[2].ate_alvo, 'chegada');
+      assert.equal(calls, 1);
+    });
+  }
+}
+
+test('compact conditions cover steps, strokes and decimal seconds', () => {
+  const h = harness();
+  const result = h.ctx.parsePlano('correr 8p\nrastejar 11b\nparar 1.5s');
+  assert.deepEqual(Array.from(result, a => [a.ate_tipo, a.ate_quantidade]),
+    [['passos',8],['bracadas',11],['tempo',1.5]]);
+});
+
+test('malformed or invalid JSON is rejected and the full compiler falls back safely', async () => {
+  const h = harness({api:{availability:async () => 'available', create:async () => ({
+    prompt:async () => '[{"verbo":"voar"}]', destroy(){}
+  })}});
+  for(const resposta of ['[]', '[null]', '[1]', '[{"verbo":"voar"}]', '[invalid']){
+    assert.equal(h.ctx.parsePlano(resposta), null);
+  }
+  h.$('usarSchema').checked = true;
+  const result = await h.ctx.compile('corre 8 passos');
+  assert.equal(result.fonte, 'determinístico (IA falhou)');
+  assert.equal(result.plano[0].ate_quantidade, 8);
+  assert.match(h.ctx.ultimoErroModelo, /plano de ações válido/);
 });

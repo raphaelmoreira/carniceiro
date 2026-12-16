@@ -768,7 +768,8 @@ async function compileWithModelReal(frase){
     let arr = parsePlano(out);
     if(!arr){
       out = await ses.prompt(
-        'Responda só as linhas, uma por ação, formato "verbo [intensidade] [condição]". Frase: ' + frase,
+        (comSchema ? 'Responda somente um array JSON de ações conforme o schema. Frase: '
+          : 'Responda só as linhas, uma por ação, formato "verbo [intensidade] [condição]". Frase: ') + frase,
         opts);
       arr = parsePlano(out);
     }
@@ -776,7 +777,7 @@ async function compileWithModelReal(frase){
     ultimaLatencia = Math.round(performance.now() - t0);
     latencias.push(ultimaLatencia);
     try{ ultimoContexto = {usado: ses.contextUsage, total: ses.contextWindow}; }catch(e){}
-    if(!arr || !arr.length){ ultimoErroModelo = 'resposta não era JSON válido'; return null; }
+    if(!arr || !arr.length){ ultimoErroModelo = 'a resposta não continha um plano de ações válido'; return null; }
     return arr.map(daIA);
   }catch(e){
     cancelarIA = null;
@@ -792,6 +793,18 @@ async function compileWithModelReal(frase){
 function parsePlano(txt){
   if(!txt) return null;
   const t = String(txt).replace(/```\w*/g, '').trim();
+  // responseConstraint produz JSON, não o formato compacto do prompt padrão.
+  if(t.startsWith('[')){
+    try{
+      const plano = JSON.parse(t);
+      return Array.isArray(plano) && plano.length > 0 && plano.length <= 12 && plano.every(a =>
+        a && typeof a === 'object' && VERBOS.includes(a.verbo) && INTENS.includes(a.intensidade) &&
+        EQUIL.includes(a.equilibrio) && ATE.includes(a.ate_tipo) &&
+        Number.isInteger(a.ate_quantidade) && a.ate_quantidade >= 0 && a.ate_quantidade <= 60 &&
+        [...MANIFEST, 'nenhum'].includes(a.ate_alvo)) ? plano : null;
+    }catch(e){ return null; }
+  }
+  const abreviacoes = {p:'passos', b:'bracadas', s:'tempo'};
   const out = [];
 
   for(let linha of t.split('\n')){
@@ -819,7 +832,7 @@ function parsePlano(txt){
       if(INTENS.includes(tk)){ a.intensidade = tk; continue; }
       if(EQUIL.includes(tk)){ a.equilibrio = tk; continue; }
       const m = tk.match(/^(\d+(?:\.\d+)?)\s*([pbs])$/);
-      if(m){ a.ate_tipo = ABREV[m[2]]; a.ate_quantidade = parseFloat(m[1]); continue; }
+      if(m){ a.ate_tipo = abreviacoes[m[2]]; a.ate_quantidade = parseFloat(m[1]); continue; }
       if(MANIFEST.includes(tk)){ a.ate_tipo = 'alvo'; a.ate_alvo = tk; continue; }
     }
     out.push(a);
