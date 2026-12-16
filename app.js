@@ -6,7 +6,7 @@ const W=1800,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
 let planTools=createPlanTools(MANIFEST);
-let {acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
+let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
 let ultimoErroModelo=null,ultimaLatencia=null,ultimoContexto=null,ultimaVoz=null;
 const latencias=[];
 let simulation=createSimulation(FASES[0]),P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos;
@@ -172,7 +172,7 @@ let cancelarIA = null;
 const cachePlano = new Map();
 const chaveCache = frase => JSON.stringify([MANIFEST,!!$('usarSchema').checked,frase]);
 
-async function compileWithModel(frase, planoBase){
+async function compileWithModel(frase, base){
   const ch = chaveCache(frase);
   if(cachePlano.has(ch)){
     ultimaLatencia = 0;
@@ -181,10 +181,10 @@ async function compileWithModel(frase, planoBase){
   const r = await compileWithModelReal(frase);
   if(!r) return null;
   try{
-    const verbosBase=new Set(planoBase.map(a=>a.verbo));
+    const verbosBase=new Set(base.plano.map(a=>a.verbo));
     if(verbosBase.size && !r.some(a=>verbosBase.has(a.verbo)))
       throw Error('a resposta da IA não corresponde aos movimentos da ordem');
-    const accepted=normalizePlan(casarContagens(r,frase));
+    const accepted=normalizePlan(reconciliarPlano(r,frase,base));
     cachePlano.set(ch,accepted.map(a=>({...a})));
     return {plano:accepted,emCache:false};
   }catch(e){
@@ -225,11 +225,12 @@ async function compileWithModelReal(frase){
 
 async function compile(frase){
   if(typeof frase !== 'string' || frase.length>MAX_INPUT) throw Error('A ordem pode ter até 1000 caracteres');
-  const {plano, descartes} = parse(frase);
+  const base = parse(frase);
+  const {plano, descartes} = base;
   ultimoErroModelo = null;
   const modo = document.querySelector('input[name=motor]:checked').value;
   if(modo === 'auto'){
-    const via = await compileWithModel(frase,plano);
+    const via = await compileWithModel(frase,base);
     if(via) return {plano:via.plano, descartes,
       fonte:`${nomeModelo()} · ${via.emCache ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }
@@ -452,7 +453,7 @@ function carregarFase(i){
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
   invalidateCompilation();
   planTools=createPlanTools(MANIFEST);
-  ({acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
+  ({acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
   $('inputFeedback').textContent='';

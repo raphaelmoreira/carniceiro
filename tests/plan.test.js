@@ -267,6 +267,96 @@ test('step repair cannot replace an explicitly timed run',()=>{
   }
 });
 
+test('a first-stride posture cue is not a running limit',()=>{
+  const phrase='Corra 8 passos e na primeira passada incline o tronco, depois pule';
+  const via=t.parsePlano('correr 8p\npular').map(t.daIA);
+  const [a]=t.casarContagens(via,phrase);
+  assert.deepEqual([a.ate_tipo,a.ate_quantidade],['passos',8]);
+});
+
+test('a merged run cannot borrow the omitted run’s step ordinal',()=>{
+  for(const phrase of ['Corra. Corra e na oitava passada pule','Corra na oitava passada, pule']){
+    const response=phrase.startsWith('Corra.') ? 'correr 3p\npular' : 'correr 3p\ncorrer 4p\npular';
+    const via=t.parsePlano(response).map(t.daIA);
+    assert.deepEqual(t.casarContagens(via,phrase),via);
+  }
+});
+
+test('explicit targets repair only an unambiguous matching action',()=>{
+  const reconcile=(phrase,text)=>t.reconciliarPlano(t.parsePlano(text).map(t.daIA),phrase,t.parse(phrase));
+  const [explicit]=reconcile('Corra até a chegada','correr 3p');
+  assert.deepEqual([explicit.ate_tipo,explicit.ate_quantidade,explicit.ate_alvo],['alvo',null,'chegada']);
+  const ambiguous=reconcile('Corra e corra até a chegada','correr beirada');
+  assert.equal(ambiguous[0].ate_alvo,'beirada');
+  const [incidental]=reconcile('Corra perto da chegada','correr 3p');
+  assert.deepEqual([incidental.ate_tipo,incidental.ate_quantidade],['passos',3]);
+});
+
+test('T6 collapses Nano’s expanded strides before repairing the ordinal and destination',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  const via=t.parsePlano('correr\n'.repeat(8)+'pular alto\ncorrer beirada\n').map(t.daIA);
+  const plan=t.reconciliarPlano(via,phrase,t.parse(phrase));
+  assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),[
+    ['correr','passos',8,null],['pular','imediato',null,null],['correr','alvo',null,'chegada']
+  ]);
+});
+
+test('duplicate repair preserves every run requested by the player',()=>{
+  const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
+  const base=t.parse(phrase);
+  for(const n of [3,4]){
+    const via=t.parsePlano('andar 8p\npular\n'+'correr\n'.repeat(n)).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,base),via);
+  }
+});
+
+test('duplicate repair does not remove a repeated action when there is no explicit repair',()=>{
+  const phrase='Corra e novamente corra, depois pule';
+  const via=t.parsePlano('correr\ncorrer\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
+test('duplicate repair only collapses for a target when its run can be matched',()=>{
+  const phrase='Corra até a chegada, pule, depois corra';
+  const base=t.parse(phrase);
+  const via=t.parsePlano('correr\ncorrer\npular\ncorrer').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,base).map(a=>a.ate_alvo),['chegada',null,null]);
+  const ambiguous=t.parsePlano('correr\ncorrer\npular\ncorrer forte\ncorrer').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(ambiguous,phrase,base),ambiguous);
+});
+
+test('duplicate repair leaves counts, targets, different modifiers and unmatched groups alone',()=>{
+  for(const [phrase,response] of [
+    ['Corra','correr 3p\ncorrer 3p'],
+    ['Corra','correr beirada\ncorrer beirada'],
+    ['Corra','correr forte\ncorrer fraco'],
+    ['Corra','correr\ncorrer\nparar'],
+    ['Pule','pular\npular']
+  ]){
+    const via=t.parsePlano(response).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+  }
+});
+
+test('joined destinations do not overwrite a correct model destination',()=>{
+  for(const phrase of [
+    'Corra até a beirada e ande até a chegada',
+    'Corra até a beirada e ande'
+  ]){
+    const via=t.parsePlano('correr beirada\nandar chegada').map(t.daIA);
+    const p=t.reconciliarPlano(via,phrase,t.parse(phrase));
+    assert.deepEqual(p.map(a=>a.ate_alvo),['beirada','chegada']);
+  }
+});
+
+test('repeating one explicit destination does not make it ambiguous',()=>{
+  const phrase='Da beirada corre até a chegada e até a chegada';
+  const base=t.parse(phrase);
+  const via=t.parsePlano('correr beirada').map(t.daIA);
+  assert.equal(base.plano[0].ate_alvo,'chegada');
+  assert.equal(t.reconciliarPlano(via,phrase,base)[0].ate_alvo,'chegada');
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;

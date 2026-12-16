@@ -11,10 +11,10 @@ function section(start, end){
   return html.slice(a, b);
 }
 const shared = readFileSync(new URL('../plan.js', `file://${__filename}`),'utf8').replace(/^export /gm,'');
-const compiler = shared + '\nconst {acao,parse,parsePlano,normalizePlan,casarContagens,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=createPlanTools(MANIFEST);\n' + section('let modelStatus', 'const cv =');
+const compiler = shared + '\nconst {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=createPlanTools(MANIFEST);\n' + section('let modelStatus', 'const cv =');
 const controls = section("$('baixar').addEventListener", '// conta só palavras');
 
-function harness({api, edge = false, secure = true, policy, fastTimeout = false} = {}){
+function harness({api, edge = false, secure = true, policy, fastTimeout = false, manifest = ['chegada']} = {}){
   const elements = new Map();
   const $ = id => {
     if(!elements.has(id)) elements.set(id, {
@@ -32,7 +32,7 @@ function harness({api, edge = false, secure = true, policy, fastTimeout = false}
     navigator:{userAgent:edge ? 'Chrome/159.0.0.0 Edg/159.0.0.0' : 'Chrome/159.0.0.0', platform:'Linux'},
     location:{origin:'https://raphaelmoreira.github.io'},
     document:{featurePolicy:policy, querySelectorAll:() => [], querySelector:() => ({value:'auto'})},
-    MANIFEST:['chegada'], ultimoErroModelo:null, ultimaLatencia:0, latencias:[], blueprint:true
+    MANIFEST:manifest, ultimoErroModelo:null, ultimaLatencia:0, latencias:[], blueprint:true
   });
   vm.runInContext('self = window = top = globalThis;', ctx);
   vm.runInContext(compiler + controls + '\nglobalThis.parsePlano=parsePlano;', ctx);
@@ -189,6 +189,24 @@ for(const edge of [false, true]){
     });
   }
 }
+
+test('T6 and T7 use the explicit step ordinal and destination instead of Nano defaults',async()=>{
+  const cases=[
+    ['Corre e na oitava passada pula alto. depois corre até a chegada','correr beirada\npular alto\ncorrer chegada'],
+    ['Corre e na oitava passada pula alto. depois corre até a chegada','correr 3p\npular alto\ncorrer beirada'],
+    ['Corre 8 passos, pula com força e corre até a chegada','correr passos\npular maximo\ncorrer beirada']
+  ];
+  for(const [phrase,response] of cases){
+    const h=harness({manifest:['beirada','chegada'],api:{availability:async()=>'available',create:async()=>({
+      prompt:async()=>response,destroy(){}
+    })}});
+    const result=await h.ctx.compile(phrase);
+    assert.match(result.fonte,/^IA local/);
+    assert.deepEqual(Array.from(result.plano,a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),[
+      ['correr','passos',8,null],['pular','imediato',null,null],['correr','alvo',null,'chegada']
+    ]);
+  }
+});
 
 test('compact conditions cover steps, strokes and decimal seconds', () => {
   const h = harness();
