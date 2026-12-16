@@ -374,6 +374,9 @@ function renderPlan(){
   if(!runner) lastPlanKey='';
   if(!runner || !runner.plano.length){
     ol.innerHTML = '<li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li>';
+    $('src').textContent='—';
+    $('erro').textContent='';
+    $('discard').textContent='';
     return;
   }
   const key=JSON.stringify([runner.i,runner.status,runner.plano,lastFonte,ultimoErroModelo,lastDescartes]);

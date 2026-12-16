@@ -46,6 +46,9 @@ test('app boots without AI, executes the shared engine, and switching views pres
   for(let n=0;n<=400;n++)frame(n*1000/60);
   assert.match(get('hVerdict').textContent,/^chegou/);
   assert.ok(get('plan').innerHTML.includes('correr'));
+  get('reset').events.click();
+  assert.equal(get('src').textContent,'—');
+  assert.equal(get('erro').textContent,'');
   get('viewMode').events.click();
   assert.equal(document.body.dataset.mode,'player');
   get('fase').events.change({target:{value:'1'}});
