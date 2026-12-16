@@ -80,6 +80,7 @@ async function checkModel(){
 // o download só dispara num create() com ativação do usuário — daí o botão
 async function baixarModelo(){
   if(downloadEmCurso) return;
+  $('modelNotice').textContent='';
   if(!modelAPI() || !['downloadable','downloading'].includes(modelStatus)){
     await checkModel();
     return;
@@ -102,6 +103,7 @@ async function baixarModelo(){
   finally{ downloadEmCurso = false; }
   await checkModel();
   if(erro){
+    $('modelNotice').textContent='Não foi possível preparar a IA local. Você pode continuar jogando sem ela.';
     $('mout').style.display = '';
     $('mout').textContent = erro + '\nO jogo continua disponível sem IA.';
     $('backdrop').classList.add('on');
@@ -441,6 +443,7 @@ function carregarFase(i){
   OBSTACULOS = FASES[i].obstaculos;
   ZONES      = FASES[i].zones;
   MANIFEST   = Object.keys(ZONES);
+  $('levelManifest').textContent=JSON.stringify(MANIFEST);
   ORCAMENTO  = wordBudget(FASES[i]);
   $('levelGoal').textContent=FASES[i].nome + ' · Chegue ao outro lado sem cair nos espinhos.';
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
@@ -486,7 +489,7 @@ document.querySelectorAll('input[name=motor]').forEach(r =>
 $('ajuda').addEventListener('click', () => { $('backdrop').classList.add('on'); syncModal(); });
 $('mfechar').addEventListener('click', () => $('backdrop').classList.remove('on'));
 $('backdrop').addEventListener('click', e => { if(e.target === $('backdrop')) $('backdrop').classList.remove('on'); });
-$('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); $('mdiag').click(); });
+$('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); if(blueprint) await $('mdiag').click(); });
 $('baixar2').addEventListener('click', baixarModelo);
 $('mbench').addEventListener('click', async () => {
   const out = $('bench'); out.style.display = '';
@@ -573,8 +576,10 @@ $('mdiag').addEventListener('click', async () => {
 
 function syncModal(){
   const rot = MODEL_LABELS[modelStatus] || 'indisponível';
+  const detalhe = !blueprint && modelStatus==='error'
+    ? 'Não foi possível verificar a IA local. Você pode continuar jogando sem ela.' : modelDetail;
   $('mestado').textContent = 'estado: ' + rot;
-  $('mdica').textContent = modelDetail || (modelStatus === 'available'
+  $('mdica').textContent = detalhe || (modelStatus === 'available'
     ? 'Modelo pronto. Feche esta janela e narre um movimento.'
     : modelStatus === 'checking' ? 'Verificando a IA local…'
     : 'A API está disponível. Clique no botão para baixar ou acompanhar o download do modelo.');
@@ -583,7 +588,7 @@ function syncModal(){
     b.disabled = downloadEmCurso || !modelAPI() || !['downloadable','downloading'].includes(modelStatus);
     b.textContent = downloadEmCurso ? 'baixando…' : modelStatus === 'available' ? 'Modelo pronto'
       : modelStatus === 'downloading' ? 'Acompanhar download' : 'Baixar modelo';
-    b.title = b.disabled && !downloadEmCurso ? (modelDetail || rot) : '';
+    b.title = b.disabled && !downloadEmCurso ? (detalhe || rot) : '';
   }
 }
 // conta só palavras de verdade, não espaços nem pontuação solta
@@ -817,6 +822,7 @@ function setView(){
   $('viewMode').textContent=blueprint?'Modo jogador':'Modo blueprint';
   $('viewMode').setAttribute('aria-pressed',String(blueprint));
   $('planTitle').textContent=blueprint?'Plano compilado':'O que ele entendeu';
+  syncModal();
   const url=new URL(location.href);
   if(blueprint) url.searchParams.set('mode','blueprint'); else url.searchParams.delete('mode');
   history.replaceState(null,'',url);

@@ -73,6 +73,7 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.doesNotMatch(get('plan').innerHTML,/Andar até a tentativa terminar/);
   get('fase').events.change({target:{value:'1'}});
   assert.equal(vm.runInContext('simulation.levelId',ctx),'vao-bloco');
+  assert.equal(get('levelManifest').textContent,JSON.stringify(Object.keys(levels.FASES[1].zones)));
   get('example').events.click();
   assert.equal(get('frase').value,levels.FASES[1].example);
 });
