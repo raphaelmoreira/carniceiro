@@ -148,3 +148,9 @@ test('surplus model lines cannot hide a later explicitly different intensity',()
   const p=t.normalizePlan(t.casarContagens(via,phrase));
   assert.deepEqual(p.map(a=>a.intensidade),['fraco','fraco','forte']);
 });
+
+test('a modifier referring to the jump is not another jump command',()=>{
+  const p=t.compileDeterministic('Pule e mantenha o corpo firme durante o salto').plano;
+  assert.equal(p.length,1);
+  assert.equal(p[0].equilibrio,'firme');
+});
