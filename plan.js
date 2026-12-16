@@ -365,13 +365,15 @@ function expandirImpulsos(plano){
 
 // A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
 // um alvo no lugar. Reconciliamos as contagens com o texto cru, sem substituir
-// condições de passos que o modelo já declarou, salvo um ordinal explícito.
+// condições de passos que o modelo já declarou, salvo um ordinal que marca o salto.
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
+const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
+  '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_VERBO.find(([,v])=>v==='pular')[0].source + ')';
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
   '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
-  RE_PASSO_ORDINAL.source,
+  RE_SALTO_ORDINAL,
   'gi');
 const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
   '|\\be\\s+(?=' + [...RE_VERBO.map(([re])=>re.source),'(?:da|de|faca|faz)\\b'].join('|') + ')','g');

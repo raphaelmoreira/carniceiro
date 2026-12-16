@@ -267,6 +267,13 @@ test('step repair cannot replace an explicitly timed run',()=>{
   }
 });
 
+test('a first-stride posture cue is not a running limit',()=>{
+  const phrase='Corra 8 passos e na primeira passada incline o tronco, depois pule';
+  const via=t.parsePlano('correr 8p\npular').map(t.daIA);
+  const [a]=t.casarContagens(via,phrase);
+  assert.deepEqual([a.ate_tipo,a.ate_quantidade],['passos',8]);
+});
+
 test('explicit targets repair only an unambiguous matching action',()=>{
   const reconcile=(phrase,text)=>t.reconciliarPlano(t.parsePlano(text).map(t.daIA),phrase,t.parse(phrase));
   const [explicit]=reconcile('Corra até a chegada','correr 3p');
