@@ -335,6 +335,12 @@ test('T6 repairs captured bare strides followed by the correct counted run',()=>
     ['passos:8','imediato','alvo:chegada']);
 });
 
+test('mixed run repair preserves a destination explicitly named in a merged ordinal clause',()=>{
+  const phrase='Corra até a beirada e agora corra e na oitava passada pule';
+  const via=t.parsePlano('correr\ncorrer beirada\npular').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+});
+
 test('duplicate repair preserves every run requested by the player',()=>{
   const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
   const base=t.parse(phrase);
