@@ -155,6 +155,15 @@ test('step repair does not give an unrecognized walk command’s steps to the pr
   }
 });
 
+test('step repair accepts a count-only phrase after a comma when model actions differ',()=>{
+  const phrase='Corra devagar, só 1 passo, pule, se abaixe';
+  const via=t.parsePlano('correr fraco 1s\npular').map(t.daIA);
+  const p=t.casarContagens(via,phrase);
+  assert.deepEqual(p.map(a=>[a.verbo,a.intensidade,a.ate_tipo,a.ate_quantidade]),[
+    ['correr','fraco','passos',1],['pular','normal','imediato',null]
+  ]);
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;

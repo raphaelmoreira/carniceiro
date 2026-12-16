@@ -384,8 +384,11 @@ function contagensDaFrase(f){
       const intensidade=RE_INT.find(([re])=>re.test(clause))?.[1] || 'normal';
       const end=m.index+m[0].length;
       const sourceIndex=parse(normalized.slice(0,end)).plano.length-1;
-      const localClause=splitClauses(text.slice(0,end).replace(/(\d),(\d)/g,'$1.$2')).at(-1);
-      const localVerb=RE_VERBO.some(([re,v])=>v===verbo && re.test(localClause));
+      const clauses=splitClauses(text.slice(0,end).replace(/(\d),(\d)/g,'$1.$2'));
+      const clausePrefix=clauses.at(-1).slice(0,-m[0].length).trim();
+      const countOnly=/^(?:(?:so|somente|apenas|por|durante|exatamente)\b\s*)*$/.test(clausePrefix);
+      const verbClause=countOnly ? clauses.at(-2) : clausePrefix;
+      const localVerb=!!verbClause && RE_VERBO.some(([re,v])=>v===verbo && re.test(verbClause));
       out.push({n,tipo,verbo,intensidade,sourceIndex,localVerb});
     }
   }
