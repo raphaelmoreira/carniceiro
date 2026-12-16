@@ -154,7 +154,10 @@ barra de voz mostra atividade, não uma estimativa de quanto falta.
 
 ## Jogador e blueprint
 
-A URL padrão abre a experiência enxuta: cena, objetivo, ordem, resultado e controles.
+A URL padrão abre a experiência do jogador: cena com marcos nomeados e rastro,
+objetivo, ordem, resultado e controles. **O que ele entendeu** mostra o plano aceito
+em linguagem simples e acompanha cada ação, sem expor diagnósticos técnicos.
+O campo começa vazio: exemplos prontos ficam somente no blueprint.
 [Modo blueprint](https://raphaelmoreira.github.io/one-prompt-man/?mode=blueprint)
 preserva o plano compilado, os ajustes, os exemplos, o rastro, as zonas e diagnósticos.
 O botão alterna a visão sem reiniciar a tentativa: não há uma segunda versão do jogo.

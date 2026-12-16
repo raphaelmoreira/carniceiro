@@ -140,6 +140,7 @@
 
   /* plan */
   .planhead{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+  .planhead h2{font-size:13px;font-weight:600;margin:0}
   .planhead .src{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted)}
   ol.plan{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
   ol.plan li{
@@ -175,6 +176,8 @@
   body[data-mode="player"] .hud{justify-content:flex-end}
   body[data-mode="player"] .model{display:none}
   body[data-mode="player"] .stage{background:#f3f2eb}
+  body[data-mode="player"] ol.plan li{font-family:inherit;font-size:14px;padding:9px 4px;align-items:start}
+  body[data-mode="player"] ol.plan li .st{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
   .level-goal{font-size:15px;margin:0 0 12px}
   .player-status{min-height:24px;font-size:15px;text-align:center;color:var(--trace);margin:14px 0 0}
   .player-help{font-size:12px;color:var(--muted);margin:8px 0}
@@ -288,8 +291,8 @@
     <section>
       <label class="field" for="frase">Instrução do jogador
         <span id="contaPal" class="palavras">—</span></label>
-      <textarea maxlength="1000" id="frase" spellcheck="false">Corre e na oitava passada pula alto. depois corre até a chegada</textarea>
-      <p class="player-help">Use correr, andar, pular, parar ou rastejar. Diga quantos passos ou braçadas, a força do pulo e até onde ir. <button id="example" class="ghost mini">Usar exemplo da fase</button></p>
+      <textarea maxlength="1000" id="frase" spellcheck="false" placeholder="Qual é o seu plano para chegar ao outro lado?"></textarea>
+      <p class="player-help">Use correr, andar, pular, parar ou rastejar. Diga quantos passos ou braçadas, a força do pulo e até onde ir. <button id="example" class="ghost mini blueprint-only">Usar exemplo da fase</button></p>
       <p id="inputFeedback" class="erro" role="alert"></p>
       <p class="voice-notice">Ao usar Falar, seu navegador pode enviar o áudio ao serviço de reconhecimento dele quando não houver voz local. Digitar não envia áudio.</p>
       <div class="voz" id="voz" role="status" aria-live="polite"></div>
@@ -317,17 +320,17 @@
       </div>
     </section>
 
-    <section class="blueprint-only">
+    <section aria-labelledby="planTitle">
       <div class="planhead">
-        <strong style="font-size:13px;font-weight:600">Plano compilado</strong>
-        <div class="src" id="src">—</div>
+        <h2 id="planTitle">O que ele entendeu</h2>
+        <div class="src blueprint-only" id="src">—</div>
       </div>
       <ol class="plan" id="plan"><li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li></ol>
-      <div class="erro" id="erro"></div>
-      <pre id="bench" style="margin:12px 0 0;padding:10px;background:var(--panel);
+      <div class="erro blueprint-only" id="erro"></div>
+      <pre class="blueprint-only" id="bench" style="margin:12px 0 0;padding:10px;background:var(--panel);
         border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
         line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
-      <div class="discard" id="discard"></div>
+      <div class="discard blueprint-only" id="discard"></div>
     </section>
   </div>
 
