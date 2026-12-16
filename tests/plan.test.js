@@ -341,6 +341,15 @@ test('mixed run repair preserves a destination explicitly named in a merged ordi
   assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
 });
 
+test('a destination requested only after the jump cannot protect an extra pre-jump run',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  for(const finish of ['','\ncorrer beirada']){
+    const via=t.parsePlano('correr\ncorrer chegada\npular alto'+finish).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)).map(t.descAte),
+      ['passos:8','imediato','alvo:chegada']);
+  }
+});
+
 test('mixed run repair preserves the counted run when the ordinal slot has an explicit timer',()=>{
   const phrase='Corra por 2 segundos e na oitava passada pule';
   const via=t.parsePlano('correr\ncorrer 8p\npular').map(t.daIA);

@@ -441,7 +441,8 @@ function contagensDaFrase(f){
       if(tipo==='passos'){
         const context=stepCountContext(stepText,m.index,end);
         const sourceIndex=context.verbo ? parse(normalized.slice(0,context.end)).plano.length-1 : -1;
-        out.push({n,tipo,verbo:context.verbo,sourceIndex,ordinal});
+        const trechoOrdinal=ordinal ? splitClauses(stepText.slice(0,m.index)).at(-1) ?? '' : '';
+        out.push({n,tipo,verbo:context.verbo,sourceIndex,ordinal,trechoOrdinal});
         continue;
       }
       const verbo=tipo==='rep:pular' ? 'pular' : tipo==='rep:cambalhota' ? 'cambalhota'
@@ -571,7 +572,7 @@ function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDa
   return out;
 }
 
-function reduzirAcoesExcedentes(plano, base, nums, frase){
+function reduzirAcoesExcedentes(plano, base, nums){
   const source=base.plano;
   const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
   const targetSlots=new Set(base.alvosExplicitos);
@@ -583,7 +584,6 @@ function reduzirAcoesExcedentes(plano, base, nums, frase){
   const countSlots=new Set(nums.filter(c=>!c.tipo.startsWith('rep:') &&
     source[c.sourceIndex] && combina(source[c.sourceIndex],c)).map(c=>c.sourceIndex));
   const timedSlots=slotsComTempo(nums,source);
-  const texto=norm(frase);
   let mixedBeforeJump=false;
   const candidates=emitted.map(({items},i)=>{
     const actions=items.map(item=>item.action);
@@ -596,13 +596,14 @@ function reduzirAcoesExcedentes(plano, base, nums, frase){
     if(actions.every(igual)) return actions.slice(0,slots.length);
 
     const [{index,action}]=slots, last=actions.at(-1);
-    const ordinal = slots.length===1 && !timedSlots.has(index) && nums.some(c=>c.ordinal && c.tipo==='passos' &&
+    const ordinal = slots.length===1 && !timedSlots.has(index) && nums.find(c=>c.ordinal && c.tipo==='passos' &&
       c.sourceIndex===index && c.verbo===action.verbo && action.ate_tipo==='passos' &&
       c.n===action.ate_quantidade);
+    if(!ordinal) return null;
     const terminal = (last.ate_tipo==='alvo' && last.ate_alvo && last.ate_quantidade==null &&
-      !alvoExplicitoEm(texto,last.ate_alvo)) ||
+      !alvoExplicitoEm(ordinal.trechoOrdinal,last.ate_alvo)) ||
       (last.ate_tipo==='passos' && last.ate_quantidade===action.ate_quantidade && last.ate_alvo==null);
-    if(ordinal && terminal &&
+    if(terminal &&
        igual({...last,ate_tipo:'sempre',ate_quantidade:null,ate_alvo:null}) && actions.slice(0,-1).every(igual)){
       if(i===emitted.length-2) mixedBeforeJump=true;
       return [first];
@@ -623,7 +624,7 @@ function reduzirAcoesExcedentes(plano, base, nums, frase){
 
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
-  const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums,frase),frase,true,nums);
+  const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();
