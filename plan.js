@@ -438,8 +438,18 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
   // The model can recognize instructions outside the fallback vocabulary.
   // Never collapse its groups across a pause or another action absent from
-  // the source parser: structure belongs to the model, not numeric repair.
-  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')) return plano;
+  // the source parser. Only repair steps with an unambiguous action match.
+  if(sourceGroups.map(g=>g.verbo).join('|')!==emittedGroups.map(g=>g.verbo).join('|')){
+    const steps=new Map();
+    for(const c of nums){
+      if(c.tipo!=='passos' || (c.verbo!=='correr' && c.verbo!=='andar')) continue;
+      if(source[c.sourceIndex]?.verbo!==c.verbo ||
+         source.filter(a=>a.verbo===c.verbo).length!==1 ||
+         plano.filter(a=>a.verbo===c.verbo).length!==1) continue;
+      steps.set(c.verbo,c);
+    }
+    return plano.map(a=>steps.has(a.verbo) ? applyCount({...a},steps.get(a.verbo)) : a);
+  }
   let cursor=0;
   for(const emitted of emittedGroups){
     const match=sourceGroups.findIndex((group,index)=>index>=cursor && group.verbo===emitted.verbo);

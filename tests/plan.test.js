@@ -136,6 +136,13 @@ test('numeric repair never merges across a model-recognized pause',()=>{
   assert.deepEqual(p.map(a=>a.verbo),['pular','pular','parar','pular','pular','pular']);
 });
 
+test('step repair does not guess between multiple model runs when structures differ',()=>{
+  const phrase='Corra 8 passos, pule';
+  const via=t.parsePlano('correr 1s\nparar 1s\ncorrer 8p\npular').map(t.daIA);
+  const original=structuredClone(via);
+  assert.deepEqual(t.casarContagens(via,phrase),original);
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
