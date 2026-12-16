@@ -292,6 +292,37 @@ test('explicit targets repair only an unambiguous matching action',()=>{
   assert.deepEqual([incidental.ate_tipo,incidental.ate_quantidade],['passos',3]);
 });
 
+test('T6 collapses Nano’s expanded strides before repairing the ordinal and destination',()=>{
+  const phrase='Corre e na oitava passada pula alto. depois corre até a chegada';
+  const via=t.parsePlano('correr\n'.repeat(8)+'pular alto\ncorrer beirada\n').map(t.daIA);
+  const plan=t.reconciliarPlano(via,phrase,t.parse(phrase));
+  assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),[
+    ['correr','passos',8,null],['pular','imediato',null,null],['correr','alvo',null,'chegada']
+  ]);
+});
+
+test('duplicate repair preserves every run requested by the player',()=>{
+  const phrase='anda 8 passos e dá um pulão e corre, corre, corre sem parar.';
+  const base=t.parse(phrase);
+  for(const n of [3,4]){
+    const via=t.parsePlano('andar 8p\npular\n'+'correr\n'.repeat(n)).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,base),via.slice(0,5));
+  }
+});
+
+test('duplicate repair leaves counts, targets, different modifiers and unmatched groups alone',()=>{
+  for(const [phrase,response] of [
+    ['Corra','correr 3p\ncorrer 3p'],
+    ['Corra','correr beirada\ncorrer beirada'],
+    ['Corra','correr forte\ncorrer fraco'],
+    ['Corra','correr\ncorrer\nparar'],
+    ['Pule','pular\npular']
+  ]){
+    const via=t.parsePlano(response).map(t.daIA);
+    assert.deepEqual(t.reconciliarPlano(via,phrase,t.parse(phrase)),via);
+  }
+});
+
 test('joined destinations do not overwrite a correct model destination',()=>{
   for(const phrase of [
     'Corra até a beirada e ande até a chegada',

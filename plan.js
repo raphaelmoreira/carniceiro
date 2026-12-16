@@ -462,6 +462,16 @@ function combina(a, c){
   return true;
 }
 
+function gruposPorVerbo(actions){
+  const out=[];
+  actions.forEach((action,index)=>{
+    const previous=out.at(-1);
+    if(previous?.verbo===action.verbo) previous.items.push({action,index});
+    else out.push({verbo:action.verbo,items:[{action,index}]});
+  });
+  return out;
+}
+
 function casarContagens(plano, frase, collapseRepetitions=true){
   const nums=contagensDaFrase(frase);
   if(nums.some(c=>c.n>MAX_QUANTITY)) throw Error('Contagens podem ter até 60 unidades');
@@ -493,16 +503,7 @@ function casarContagens(plano, frase, collapseRepetitions=true){
     return plano;
   }
 
-  const groups=actions=>{
-    const out=[];
-    actions.forEach((action,index)=>{
-      const previous=out.at(-1);
-      if(previous?.verbo===action.verbo) previous.items.push({action,index});
-      else out.push({verbo:action.verbo,items:[{action,index}]});
-    });
-    return out;
-  };
-  const sourceGroups=groups(source),emittedGroups=groups(plano),out=[];
+  const sourceGroups=gruposPorVerbo(source),emittedGroups=gruposPorVerbo(plano),out=[];
   // The model can recognize instructions outside the fallback vocabulary.
   // Never collapse its groups across a pause or another action absent from
   // the source parser. Match step actions by occurrence when none are missing
@@ -567,8 +568,21 @@ function casarContagens(plano, frase, collapseRepetitions=true){
   return out;
 }
 
+function reduzirAcoesIguais(plano, source){
+  const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
+  if(requested.length!==emitted.length || emitted.some((g,i)=>g.verbo!==requested[i].verbo)) return plano;
+  return emitted.flatMap(({items},i)=>{
+    const actions=items.map(item=>item.action);
+    const limit=requested[i].items.length, first=actions[0];
+    if(actions.length<=limit || first.ate_tipo!=='sempre' ||
+       first.ate_quantidade!=null || first.ate_alvo!=null || first.repetir!==1) return actions;
+    const fields=Object.entries(first);
+    return actions.every(a=>fields.every(([k,v])=>a[k]===v)) ? actions.slice(0,limit) : actions;
+  });
+}
+
 function reconciliarPlano(plano, frase, base){
-  const actions=casarContagens(plano,frase);
+  const actions=casarContagens(reduzirAcoesIguais(plano,base.plano),frase);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();
