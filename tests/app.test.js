@@ -7,6 +7,17 @@ import * as plan from '../plan.js';
 import * as engine from '../engine.js';
 import * as clock from '../clock.js';
 
+test('the game wordmark uses transparent strokes and the shared hazard color',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const logo=page.match(/<svg class="brand-logo"\s[\s\S]+?<\/svg>/)?.[0];
+  assert.ok(logo);
+  assert.match(logo,/role="img" aria-label="One Prompt Man"/);
+  assert.match(logo,/fill="none" stroke="currentColor"/);
+  assert.match(logo,/<g class="brand-prompt"/);
+  assert.match(page,/\.brand-logo \.brand-prompt\{stroke:var\(--alert\)\}/);
+  assert.match(page,/body\[data-mode="player"\] \.brand-logo\{color:#fff\}/);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[];
