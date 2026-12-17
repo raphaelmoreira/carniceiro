@@ -120,6 +120,9 @@ const ORDINAIS = {primeira:1,primeiro:1,segunda:2,segundo:2,terceira:3,terceiro:
   quarta:4,quarto:4,quinta:5,quinto:5,sexta:6,sexto:6,setima:7,'sétima':7,oitava:8};
 const RE_PASSO_ORDINAL = new RegExp('\\bn[ao] ('+Object.keys(ORDINAIS).join('|')+') (?:passada|passo)\\b');
 const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:6,sete:7,oito:8};
+const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
+                oito:8,nove:9,dez:10};
+const RE_DURACAO = new RegExp('\\b(?:em|por|durante) (\\d+(?:\\.\\d+)?|'+Object.keys(NUMEXT).join('|')+') segundos?\\b');
 
 const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -270,7 +273,7 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?)\\b')))) { ate_tipo='passos'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(\d+) bracadas?/)))                      { ate_tipo='bracadas'; qtd=+m[1]; }
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
-    else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
+    else if((m = cl.match(RE_DURACAO)))                            { ate_tipo='tempo'; qtd=NUMEXT[m[1]] ?? +m[1]; }
     else {
       const destinos = MANIFEST.filter(n => alvoExplicitoEm(cl,n));
       alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
@@ -306,12 +309,12 @@ function parse(frase){
                                                 ate_tipo==='passos'?qtd:2));
     });
   }
-  if(continuo && plano.at(-1)===continuo && MANIFEST.includes('chegada')){
+  const continuoAteChegada = continuo && plano.at(-1)===continuo && MANIFEST.includes('chegada') ? plano.length-1 : -1;
+  if(continuoAteChegada>=0){
     continuo.ate_tipo='alvo';
     continuo.ate_alvo='chegada';
-    alvosExplicitos.push(plano.length-1);
   }
-  return {plano, descartes, alvosExplicitos};
+  return {plano, descartes, alvosExplicitos, continuoAteChegada};
 }
 
 function parsePlano(txt){
@@ -381,8 +384,6 @@ function expandirImpulsos(plano){
 // A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
 // um alvo no lugar. Reconciliamos as contagens com o texto cru, sem substituir
 // condições de passos que o modelo já declarou, salvo um ordinal que marca o salto.
-const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
-                oito:8,nove:9,dez:10};
 const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
 const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
@@ -640,6 +641,10 @@ function reduzirAcoesExcedentes(plano, base, nums){
 
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
+  const continuo=base.continuoAteChegada;
+  if(continuo>=0 && !nums.some(c=>c.sourceIndex===continuo && combina(base.plano[continuo],c))){
+    base={...base,alvosExplicitos:[...base.alvosExplicitos,continuo]};
+  }
   const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
