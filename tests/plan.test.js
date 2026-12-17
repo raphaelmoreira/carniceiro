@@ -226,6 +226,29 @@ test('nem pare does not remove a separate positive request to stay still or wait
   assert.deepEqual(t.reconciliarPlano(model,phrase,t.parse(phrase)).map(fields),[['correr','alvo',null,'chegada']]);
 });
 
+test('nunca prevents a pause without taking the run target',()=>{
+  for(const phrase of [
+    'corra até a chegada e nunca fique imóvel',
+    'corra até a chegada e nunca fique imóvel por dois segundos',
+    'corra até a chegada, nunca fique imóvel a cada 2 segundos'
+  ]){
+    const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+    const base=t.parse(phrase);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']],phrase);
+    }
+  }
+});
+
+test('nunca prevents a negated count from replacing an earlier tumble target',()=>{
+  const phrase='dê cambalhotas até a chegada e nunca dê três cambalhotas';
+  const model=t.parsePlano('cambalhota chegada').map(t.daIA);
+  const base=t.parse(phrase);
+  for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['cambalhota','alvo','chegada']]);
+  }
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);
