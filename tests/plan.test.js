@@ -28,6 +28,37 @@ test('one final contract for compact, JSON and fallback; transport sentinels bec
   assert.deepEqual(t.normalizePlan(normalized),normalized);
 });
 
+test('target-bound impulses stay one action even when the model omits the target',()=>{
+  const tutorial=createPlanTools(['chegada'],{tutorial:true});
+  for(const [phrase,verb,target] of [
+    ['vai dando cambalhotas sem parar até a chegada','cambalhota','chegada'],
+    ['Dá cambalhotas sem parar','cambalhota','chegada'],
+    ['Pula até o ponto B','pular','chegada'],
+    ['Dá cambalhotas até a beirada','cambalhota','beirada']
+  ]){
+    const tools=target==='chegada' ? tutorial : t;
+    const base=tools.parse(phrase);
+    for(const model of [
+      verb+' maximo',
+      (verb+' maximo\n').repeat(3),
+      (verb+' maximo '+target+'\n').repeat(7),
+      JSON.stringify([{verbo:verb,intensidade:'maximo',equilibrio:'descuidado',
+        ate_tipo:'alvo',ate_quantidade:0,ate_alvo:target}])
+    ]){
+      const modelPlan=tools.parsePlano(model).map(tools.daIA);
+      const normalized=tools.normalizePlan(tools.reconciliarPlano(modelPlan,phrase,base));
+      assert.deepEqual(normalized.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo,a.repetir]),
+        [[verb,'alvo',target,1]],phrase);
+      assert.equal(normalized[0].intensidade,'maximo');
+    }
+    assert.equal(tools.compileDeterministic(phrase).plano[0].ate_alvo,target);
+  }
+  assert.deepEqual(tutorial.compileDeterministic('Dá 3 cambalhotas sem parar').plano.map(a=>a.ate_tipo),
+    ['imediato','imediato','imediato']);
+  assert.deepEqual(t.compileDeterministic('Corre até a beirada e pula').plano.map(a=>[a.verbo,a.ate_alvo]),
+    [['correr','beirada'],['pular',null]]);
+});
+
 test('the final boundary rejects oversized input, counts, expanded plans and rhythms',()=>{
   assert.throws(()=>t.compileDeterministic('a'.repeat(1001)));
   assert.throws(()=>t.normalizePlan(Array.from({length:13},()=>t.acao('correr'))));

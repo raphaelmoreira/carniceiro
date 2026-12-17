@@ -137,6 +137,26 @@ test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   assert.equal(result.totals.impulsos,2);
 });
 
+test('targeted tumbles keep moving and reach B without adding actions to the plan',()=>{
+  for(const intensidade of ['fraco','normal','forte','maximo']){
+    const a=tools.acao('cambalhota',intensidade,'normal','alvo',null,'chegada');
+    const result=run([a]);
+    assert.match(result.verdict,/^chegou/,intensidade);
+    assert.ok(result.totals.impulsos>1,intensidade);
+    assert.deepEqual(result.simulation.acceptedPlan,[a]);
+  }
+});
+
+test('an impulse through an intermediate target hands off to the next action',()=>{
+  const level={...flat,zones:{...flat.zones,marca:{x0:300,x1:700}}};
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula até a marca, pare por um segundo');
+  const result=run(plano,{level});
+  assert.deepEqual(result.status,['ok','ok']);
+  assert.ok(result.xFim[0]>=300 && result.xFim[0]<=700);
+  assert.ok(result.totals.impulsos>1);
+});
+
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
     validateLevel(level);
