@@ -111,6 +111,15 @@ test('fallback counts misspelled tumbles without guessing unknown speech words',
   }
 });
 
+test('a named carpado maneuver keeps the model takeoff and rotations',()=>{
+  const phrase='dá um mortal carpado triplo';
+  const response='pular forte\ncambalhota forte\ncambalhota forte';
+  const plan=t.reconciliarPlano(t.parsePlano(response).map(t.daIA),phrase,t.parse(phrase));
+  assert.deepEqual(t.normalizePlan(plan).map(a=>[a.verbo,a.intensidade]),[
+    ['pular','forte'],['cambalhota','forte'],['cambalhota','forte']
+  ]);
+});
+
 test('a stop duration cannot replace the preceding run destination',()=>{
   const p=t.compileDeterministic('corre até chegada, pare por 2 segundos').plano;
   assert.equal(p[0].ate_tipo,'alvo');

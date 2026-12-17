@@ -410,7 +410,7 @@ const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
 const UNIDADE_CAMBALHOTA = new RegExp('^(?:'+CAMBALHOTA+'|pirueta|mortal)');
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
-  '(passos?|passadas?|bra[cç]adas?|segundos?|'+CAMBALHOTA+'\\b|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
+  '(passos?|passadas?|bra[cç]adas?|segundos?|'+CAMBALHOTA+'\\b|piruetas?|morta(?:l|is)\\b(?! carpad[oa]s?\\b)|pulos?|saltos?|vezes|vez)|' +
   RE_SALTO_ORDINAL,
   'gi');
 const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
