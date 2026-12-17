@@ -584,7 +584,7 @@ test('repeating one explicit destination does not make it ambiguous',()=>{
 test('purpose clauses leave subsequent counted movement after sequence boundaries',()=>{
   for(const [purpose,boundary] of [
     ['para nunca cair','e depois'],['para não cair',', depois'],
-    ['para nunca cair','então'],['pra não cair','em seguida']
+    ['para nunca cair',', então'],['pra não cair','e em seguida']
   ]){
     const phrase=`Corra por 2 segundos ${purpose} ${boundary} dê três cambalhotas`;
     const {plano,descartes}=t.compileDeterministic(phrase);
@@ -596,6 +596,17 @@ test('purpose clauses leave subsequent counted movement after sequence boundarie
         ['correr','tempo',2],...Array.from({length:3},()=>['cambalhota','imediato',null])
       ],phrase);
     }
+  }
+});
+
+test('a bare sequence word inside a purpose cannot add a negated tumble',()=>{
+  const phrase='corra até a chegada para não ter que depois dar três cambalhotas';
+  const {plano,descartes}=t.compileDeterministic(phrase);
+  const model=t.parsePlano('correr chegada').map(t.daIA);
+  const reconciled=t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)));
+  assert.deepEqual(descartes,['para nao ter que depois dar tres cambalhotas']);
+  for(const plan of [plano,reconciled]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
   }
 });
 

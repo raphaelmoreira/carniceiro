@@ -159,13 +159,16 @@ const RE_EQ = [
   [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
   [/descuidado|sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
 ];
-const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
+const PONTO = /(?<!\d)\.|\.(?!\d)/;
+const MARCADOR_SEQUENCIA = /depois\b|entao\b|em seguida\b|ai\b(?= )/;
+const SEQUENCIA = new RegExp(PONTO.source+'|\\b(?:'+MARCADOR_SEQUENCIA.source+')|\\be entao\\b');
 const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 // cláusulas de propósito — descartadas
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const INICIO_PROPOSITO = /\bpra\b|\bpara (?:que\b|n[ãa]o\b|nunca\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b/;
-const RE_PROPOSITO = new RegExp('(?:'+INICIO_PROPOSITO.source+')(?:(?!(?:\\be )?(?:'+RE_CLAUSE_BREAK.source+')).)*','g');
+const FIM_PROPOSITO = '[,;]|'+PONTO.source+'|\\be (?:'+MARCADOR_SEQUENCIA.source+')';
+const RE_PROPOSITO = new RegExp('(?:'+INICIO_PROPOSITO.source+')(?:(?!'+FIM_PROPOSITO+').)*','g');
 const RE_REPETICOES_RITMO = new RegExp('^(?:para|pra) repetir (\\d+|'+Object.keys(NUMEXT).join('|')+') (?:vezes|vez)\\b');
 const RE_COORDENACAO = /\be\s+/;
 const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
