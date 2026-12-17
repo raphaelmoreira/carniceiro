@@ -136,7 +136,7 @@ const PADROES_VERBO = [
   [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
   [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
-  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\b(?:fic(?:a|ar)|fique) (?:parad[oa]s?|imove(?:l|is))\b/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];

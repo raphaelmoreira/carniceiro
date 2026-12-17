@@ -211,6 +211,21 @@ test('a negated periodic stop does not synthesize a rhythm',()=>{
   assert.deepEqual(t.compileDeterministic('nem pare a cada 2 segundos').plano,[]);
 });
 
+test('nem pare does not remove a separate positive request to stay still or wait',()=>{
+  const fields=a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo];
+  for(const pause of ['fique imóvel','fique parado','espere']){
+    const phrase=pause+' 2 segundos, depois corra até a chegada e nem pare';
+    const model=t.parsePlano('parar 2s\ncorrer chegada').map(t.daIA);
+    const base=t.parse(phrase);
+    const expected=[['parar','tempo',2,null],['correr','alvo',null,'chegada']];
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(fields),expected,phrase);
+    assert.deepEqual(t.normalizePlan(t.reconciliarPlano(model,phrase,base)).map(fields),expected,phrase);
+  }
+  const phrase='corra até a chegada e nem fique imóvel por dois segundos';
+  const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(model,phrase,t.parse(phrase)).map(fields),[['correr','alvo',null,'chegada']]);
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);
