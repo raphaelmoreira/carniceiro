@@ -178,6 +178,22 @@ test('a targeted impulse hands off when it crosses a non-finish zone in the air'
   assert.equal(ev.pouso,false);
 });
 
+test('a jump waiting inside its target advances the body after launch before it completes',()=>{
+  const level={...flat,zones:{...flat.zones,marca:{x0:200,x1:250},zona:{x0:120,x1:900}}};
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula forte até a marca, pula até a zona');
+  const simulation=createSimulation(level,plano);
+  while(simulation.state().running && simulation.state().totals.impulsos<2) simulation.step();
+  const launched=simulation.state();
+  assert.equal(launched.totals.impulsos,2);
+  assert.equal(launched.runner.i,1);
+  const launchY=launched.P.pelvis.y;
+  simulation.step();
+  assert.ok(simulation.state().P.pelvis.y<launchY);
+  while(simulation.state().running) simulation.step();
+  assert.deepEqual(simulation.state().runner.status,['ok','ok']);
+});
+
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
     validateLevel(level);

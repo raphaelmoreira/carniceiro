@@ -458,16 +458,14 @@ class Runner{
     const impulsivo = IMPULSIVOS.has(a.verbo);
     let pousou = false;
     if(impulsivo){
-      if(!ctrl.disparou){
-        ctrl.disparou = fireImpulse(a);
-        this.impulseT = this.airLock = 0;
-      }
       if(ctrl.disparou){
         this.impulseT += dt;
         const noChao = ev.pouso || (a.ate_tipo==='alvo' &&
           [...PES,'pelvis','neck'].some(n=>P[n].y===GROUND && !vaoEm(P[n].x)));
         if(!noChao) this.airLock += dt;
         pousou = this.airLock > .18 && noChao;
+      }else{
+        ctrl.disparou = fireImpulse(a);
       }
     }
 
@@ -477,7 +475,7 @@ class Runner{
       case 'bracadas': ok = ev.bracada  >= (a.ate_quantidade||1); break;
       case 'tempo':    ok = this.t      >= (a.ate_quantidade||1); break;
       case 'alvo':
-        ok = inZone(a.ate_alvo) && (!impulsivo || (ctrl.disparou &&
+        ok = inZone(a.ate_alvo) && (!impulsivo || (this.impulseT > 0 &&
           (a.ate_alvo!=='chegada' || pousou || NOMES.some(n=>P[n].ground))));
         if(!ok && pousou && this.impulseT >= DURACAO_MINIMA_IMPULSO && this.t <= this.limite){
           ctrl.disparou = fireImpulse(a);
