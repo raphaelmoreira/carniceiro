@@ -174,6 +174,22 @@ test('a negated tumble does not suppress a step count in the next clause',()=>{
   }
 });
 
+test('nem negates its own movement and count without changing a coordinated run',()=>{
+  for(const separator of [' e ', ', ']){
+    for(const phrase of [
+      'não pare'+separator+'nem dê três cambalhotas, corra até a chegada',
+      'corra até a chegada e não pule'+separator+'nem pare por três segundos',
+      'não pule'+separator+'nem pare por três segundos e corra até a chegada'
+    ]){
+      const base=t.parse(phrase);
+      const model=t.parsePlano('correr chegada').map(t.daIA);
+      for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+        assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']],phrase);
+      }
+    }
+  }
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);

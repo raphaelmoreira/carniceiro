@@ -140,7 +140,7 @@ const PADROES_VERBO = [
   [/\b(corr|correndo)/, 'correr'],
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
-const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
+const PREFIXO_NEGADO = '\\b(?:nao|sem|nem) ';
 const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|dar|faca|faz|fazer) (?:(?:\\d+|'+Object.keys(NUMEXT).join('|')+') )?';
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+(IMPULSIVOS.has(verbo) ? '|'+IMPULSO_NEGADO : '')+')(?:'+re.source+')'),verbo]);
@@ -165,6 +165,7 @@ const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b
 const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 const RE_COORDENACAO = /\be\s+/;
 const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
+const RE_NEM_INICIAL = /^nem /;
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
@@ -178,7 +179,7 @@ function splitClauses(t){
               const novoDestino=previous && verbo && (RE_DURACAO.test(previous) ||
                 (IMPULSIVOS.has(verbo) && RE_CICLOS.test(previous))) &&
                 MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
-              if(!previous || repeated || novoDestino) out.push(part);
+              if(!previous || RE_NEM_INICIAL.test(part) || RE_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
             return out;
