@@ -124,6 +124,7 @@ const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
 const RE_DURACAO = new RegExp('\\b(?:em|por|durante) (\\d+(?:\\.\\d+)?|'+Object.keys(NUMEXT).join('|')+') segundos?\\b');
+const RE_CICLOS = new RegExp('\\b(?:\\d+|'+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?|bracadas?)\\b');
 
 const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -168,8 +169,9 @@ function splitClauses(t){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
               const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
-              const novoDestino=previous && RE_DURACAO.test(previous) &&
-                RE_VERBO.some(([re])=>command.match(re)?.index===0) &&
+              const verbo=RE_VERBO.find(([re])=>command.match(re)?.index===0)?.[1];
+              const novoDestino=previous && verbo && (RE_DURACAO.test(previous) ||
+                (IMPULSIVOS.has(verbo) && RE_CICLOS.test(previous))) &&
                 MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
               if(!previous || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;

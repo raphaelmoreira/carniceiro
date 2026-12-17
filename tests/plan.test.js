@@ -69,6 +69,21 @@ test('the final boundary rejects oversized input, counts, expanded plans and rhy
   assert.throws(()=>t.casarContagens([t.acao('pular')],'pula 999 vezes'));
 });
 
+test('a counted movement and a following targeted impulse keep separate conditions',()=>{
+  for(const [phrase,response,expected] of [
+    ['Corre 1 passo e dá cambalhotas até B','correr 1p\ncambalhota',
+      [['correr','passos',1,null],['cambalhota','alvo',null,'chegada']]],
+    ['Rasteje duas braçadas e pule até a beirada','rastejar 2b\npular',
+      [['rastejar','bracadas',2,null],['pular','alvo',null,'beirada']]]
+  ]){
+    const model=t.parsePlano(response).map(t.daIA);
+    for(const plan of [t.compileDeterministic(phrase).plano,
+      t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),expected);
+    }
+  }
+});
+
 test('semantic corrections are explicit and targets are scoped to the level',()=>{
   const actions=t.normalizePlan([
     {...t.acao('correr'),intensidade:'inventada'},
