@@ -18,6 +18,14 @@ test('the game wordmark uses transparent strokes and the shared hazard color',()
   assert.match(page,/body\[data-mode="player"\] \.brand-logo\{color:#fff\}/);
 });
 
+test('Fase 1 has enough words to execute each blueprint preset',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const presets=[...page.matchAll(/class="preset" data-t="([^"]+)"/g)];
+  assert.ok(presets.length>0);
+  const budget=levels.wordBudget(levels.FASES[0]);
+  for(const [,phrase] of presets) assert.ok(levels.wordCount(phrase)<=budget,phrase);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[];

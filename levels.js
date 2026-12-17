@@ -4,7 +4,7 @@ export const FASES = [
   {
     id:'reta', version:1, nome:'Fase 1', tutorial:true,
     example:'Corre 3 passos e corre até a chegada',
-    folga:6,
+    folga:9,
     obstaculos: [],
     zones: { chegada:{x0:730,x1:850,aberta:true} }
   },
