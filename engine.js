@@ -464,8 +464,10 @@ class Runner{
       }
       if(ctrl.disparou){
         this.impulseT += dt;
-        if(!ev.pouso) this.airLock += dt;
-        pousou = this.airLock > .18 && ev.pouso;
+        const noChao = ev.pouso || (a.ate_tipo==='alvo' &&
+          [...PES,'pelvis','neck'].some(n=>P[n].y===GROUND && !vaoEm(P[n].x)));
+        if(!noChao) this.airLock += dt;
+        pousou = this.airLock > .18 && noChao;
       }
     }
 

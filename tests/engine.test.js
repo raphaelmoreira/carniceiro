@@ -157,6 +157,14 @@ test('an impulse through an intermediate target hands off to the next action',()
   assert.ok(result.totals.impulsos>1);
 });
 
+test('a targeted jump repeats after settling on the floor short of the finish',()=>{
+  const {plano}=tools.compileDeterministic('Pula forte, pula até B');
+  const result=run(plano);
+  assert.match(result.verdict,/^chegou/);
+  assert.ok(result.totals.impulsos>2);
+  assert.deepEqual(result.status,['ok','ok']);
+});
+
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
     validateLevel(level);
