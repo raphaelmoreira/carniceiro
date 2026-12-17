@@ -426,8 +426,8 @@ class Runner{
   // preenche o que o jogador deixou em branco, e registra o que foi preenchido
   preencherVago(){
     const a = this.plano[this.i];
-    if(!a || this.i === this.plano.length-1) return;      // a última pode ser 'sempre'
-    if(a.ate_tipo !== 'sempre' || IMPULSIVOS.has(a.verbo)) return;
+    if(!a || a.ate_tipo !== 'sempre' || IMPULSIVOS.has(a.verbo)) return;
+    if(this.i === this.plano.length-1 && !level.tutorial) return;
     if(a.verbo === 'parar' || a.verbo === 'agachar'){
       a.ate_tipo = 'tempo'; a.ate_quantidade = 1.5;
     }else{
@@ -469,7 +469,7 @@ class Runner{
         break;
       case 'sempre':   ok = false; break;
     }
-    // 'sempre' so vale ate o fim da fase na ULTIMA acao; antes disso trava o plano
+    // Se a última ação manteve 'sempre', vale até o fim da fase.
     const podeEstourar = a.ate_tipo !== 'sempre' || this.i < this.plano.length-1;
     // piso de duração vale para TODAS as ações, não só as impulsivas
     const piso = IMPULSIVOS.has(a.verbo) ? DURACAO_MINIMA_IMPULSO : DURACAO_MINIMA;

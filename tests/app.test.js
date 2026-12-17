@@ -18,6 +18,14 @@ test('the game wordmark uses transparent strokes and the shared hazard color',()
   assert.match(page,/body\[data-mode="player"\] \.brand-logo\{color:#fff\}/);
 });
 
+test('Fase 1 has enough words to execute each blueprint preset',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const presets=[...page.matchAll(/class="preset" data-t="([^"]+)"/g)];
+  assert.ok(presets.length>0);
+  const budget=levels.wordBudget(levels.FASES[0]);
+  for(const [,phrase] of presets) assert.ok(levels.wordCount(phrase)<=budget,phrase);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[];
@@ -47,13 +55,22 @@ test('app boots without AI, executes the shared engine, and switching views pres
   const source=readFileSync(new URL('../app.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
   vm.runInContext(source,ctx);
   assert.equal(document.body.dataset.mode,'player');
+  assert.equal(vm.runInContext('simulation.levelId',ctx),'reta');
+  assert.equal(document.body.dataset.tutorial,'true');
+  assert.equal(get('levelGoal').textContent,'Fase 1');
+  assert.equal(get('levelManifest').textContent,'["chegada"]');
+  assert.doesNotMatch(get('plan').innerHTML,/Escreva/);
   assert.equal(get('run').disabled,true);
   assert.equal(get('planTitle').textContent,'O que ele entendeu');
   const frame=frames.shift();
   const telemetry=()=>['hPassos','hBracadas','hAcao','hT'].map(id=>get(id).textContent);
   frame(0);
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
-  get('frase').value=levels.FASES[0].example;
+  assert.equal(get('playerStatus').textContent,'');
+  get('fase').events.change({target:{value:'1'}});
+  assert.equal(vm.runInContext('simulation.levelId',ctx),'piloto');
+  assert.equal(document.body.dataset.tutorial,'false');
+  get('frase').value=levels.FASES[1].example;
   get('frase').events.input();
   await get('run').events.click();
   assert.match(get('plan').innerHTML,/Correr por 8 passos/);
@@ -61,8 +78,8 @@ test('app boots without AI, executes the shared engine, and switching views pres
   get('frase').value='Pule.';
   get('frase').events.input();
   const captured=vm.runInContext('snapshot()',ctx);
-  assert.equal(captured.frase,levels.FASES[0].example);
-  assert.equal(captured.palavras,`${levels.wordCount(levels.FASES[0].example)}/14`);
+  assert.equal(captured.frase,levels.FASES[1].example);
+  assert.equal(captured.palavras,`${levels.wordCount(levels.FASES[1].example)}/14`);
   assert.equal(captured.replay.plan[0].verbo,'correr');
   for(let n=0;n<=30;n++)frame(n*1000/60);
   assert.match(get('hPassos').textContent,/^[1-7]\/8$/);
@@ -102,9 +119,9 @@ test('app boots without AI, executes the shared engine, and switching views pres
   for(let n=0;n<=60;n++)frame(n*1000/60);
   assert.equal(get('hAcao').textContent,'rastejar');
   assert.ok(get('hBracadas').textContent>0);
-  get('fase').events.change({target:{value:'1'}});
+  get('fase').events.change({target:{value:'2'}});
   assert.equal(vm.runInContext('simulation.levelId',ctx),'vao-bloco');
-  assert.equal(get('levelManifest').textContent,JSON.stringify(Object.keys(levels.FASES[1].zones)));
+  assert.equal(get('levelManifest').textContent,JSON.stringify(Object.keys(levels.FASES[2].zones)));
   get('example').events.click();
-  assert.equal(get('frase').value,levels.FASES[1].example);
+  assert.equal(get('frase').value,levels.FASES[2].example);
 });

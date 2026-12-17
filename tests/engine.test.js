@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FASES,GROUND,validateLevel,wordBudget,wordCount} from '../levels.js';
+import {FASES,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
 import {createPlanTools} from '../plan.js';
 import {createSimulation,DT} from '../engine.js';
 import {createClock} from '../clock.js';
@@ -10,6 +10,132 @@ const flat={id:'test',version:1,nome:'Teste',folga:10,obstaculos:[],
   zones:{chegada:{x0:10000,x1:10100,aberta:true}}};
 const tools=createPlanTools(['chegada']);
 const action=(v,i='normal',type='sempre',q=null)=>tools.acao(v,i,'normal',type,q);
+
+test('Fase 1 is the default flat course and one bare run stops safely before the finish',()=>{
+  const level=FASES[0];
+  assert.equal(level.id,'reta');
+  assert.deepEqual(level.obstaculos,[]);
+  const {plano}=tools.compileDeterministic('corre');
+  assert.equal(plano.length,1);
+  const result=run(plano);
+  assert.equal(result.simulation.levelId,level.id);
+  const state=result.simulation.state();
+  assert.equal(state.running,false);
+  assert.equal(state.morto,false);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
+  assert.deepEqual(result.status,['ok']);
+  assert.ok(START_X < state.P.pelvis.x && state.P.pelvis.x < level.zones.chegada.x0);
+  assert.ok(state.P.pelvis.y <= GROUND);
+  const stoppedAt=state.P.pelvis.x;
+  result.simulation.step();
+  assert.equal(result.simulation.state().P.pelvis.x,stoppedAt);
+});
+
+test('Fase 1 can be finished by chaining two bare runs',()=>{
+  const {plano}=tools.compileDeterministic('Corre e depois corre');
+  assert.equal(plano.length,2);
+  const result=run(plano);
+  assert.match(result.verdict,/^chegou/);
+  assert.equal(result.simulation.state().morto,false);
+});
+
+test('explicit finish names reach B in Fase 1 without local AI',()=>{
+  for(const destination of ['B','o ponto B','a chegada','o fim','o final',
+    'o fim da fase','o fim do percurso','o fim do caminho']){
+    const {plano}=tools.compileDeterministic('Corre até '+destination);
+    assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],destination);
+    assert.match(run(plano).verdict,/^chegou/,destination);
+  }
+});
+
+test('the end of the ledge is the ledge, not the course finish',()=>{
+  const level=FASES.find(f=>f.id==='piloto');
+  const pilotTools=createPlanTools(Object.keys(level.zones));
+  for(const phrase of ['Corre até o fim da beirada','Corre até o final da beirada']){
+    const fallback=pilotTools.compileDeterministic(phrase).plano;
+    const viaModel=pilotTools.reconciliarPlano(
+      pilotTools.parsePlano('correr chegada').map(pilotTools.daIA),phrase,pilotTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.equal(plano[0].ate_alvo,'beirada',phrase);
+      const result=run(plano,{level});
+      assert.deepEqual(result.status,['ok']);
+      assert.equal(result.simulation.state().morto,false);
+      assert.ok(result.x>=level.zones.beirada.x0 && result.x<level.zones.beirada.x1);
+    }
+  }
+});
+
+test('explicit nonstop runs reach B in Fase 1 in fallback and reconciled model plans',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  for(const phrase of ['Corre sem parar','Corre continuamente','Continue correndo']){
+    const fallback=tutorialTools.compileDeterministic(phrase).plano;
+    const viaModel=tutorialTools.reconciliarPlano([action('correr','normal','passos',3)],phrase,tutorialTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],phrase);
+      assert.match(run(plano).verdict,/^chegou/,phrase);
+    }
+  }
+});
+
+test('explicit durations and counts take priority over nonstop wording',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  for(const [phrase,type] of [
+    ['Corre sem parar por 1 passo','passos'],
+    ['Corre sem parar por um segundo','tempo'],
+    ['Corre sem parar, só um passo','passos']
+  ]){
+    const base=tutorialTools.parse(phrase);
+    assert.deepEqual(base.alvosExplicitos,[],phrase);
+    const fallback=tutorialTools.compileDeterministic(phrase).plano;
+    const viaModel=tutorialTools.reconciliarPlano([action('correr','normal',type,1)],phrase,base);
+    for(const plano of [fallback,viaModel]){
+      assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_quantidade]),[[type,1]],phrase);
+      assert.equal(run(plano).verdict,'plano acabou fora da chegada',phrase);
+    }
+  }
+});
+
+test('a timed walk does not replace the destination of a later run',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  for(const number of ['um','1']){
+    const phrase=`Anda por ${number} segundo e corre até B`;
+    const fallback=tutorialTools.compileDeterministic(phrase).plano;
+    const viaModel=tutorialTools.reconciliarPlano(
+      [action('andar','normal','tempo',1),action('correr','normal','passos',3)],phrase,tutorialTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),
+        [['andar','tempo',1,null],['correr','alvo',null,'chegada']],phrase);
+      assert.match(run(plano).verdict,/^chegou/,phrase);
+    }
+  }
+});
+
+test('the course-end alias cannot steal a detached duration from the run',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  const phrase='Corre até o fim do caminho, só por um segundo';
+  const base=tutorialTools.parse(phrase);
+  const fallback=tutorialTools.compileDeterministic(phrase).plano;
+  const models=['correr 1s','correr chegada'].map(response=>
+    tutorialTools.reconciliarPlano(tutorialTools.parsePlano(response).map(tutorialTools.daIA),phrase,base));
+  for(const plano of [fallback,...models]){
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),
+      [['correr','tempo',1,null]]);
+    const result=run(plano);
+    assert.equal(result.t,1);
+    assert.equal(result.verdict,'plano acabou fora da chegada');
+  }
+});
+
+test('jumping or tumbling does not expose any death path on Fase 1',()=>{
+  const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
+  assert.equal(result.simulation.state().morto,false);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
+  assert.equal(result.totals.impulsos,2);
+});
 
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
@@ -42,7 +168,7 @@ test('independent attempts and interleaved worlds remain deterministic',()=>{
 });
 
 test('death is terminal and never turns into a win',()=>{
-  const r=run([action('correr')]);
+  const r=run([action('correr')],{level:FASES.find(f=>f.id==='piloto')});
   assert.equal(r.verdict,'morreu nos espinhos');
   const before=structuredClone(r.simulation.state());
   for(let i=0;i<60;i++) r.simulation.step();

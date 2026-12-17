@@ -31,7 +31,7 @@ export const VEL_ESPERADA = {correr:220, andar:85, rastejar:45, parar:1, agachar
 
 
 export const MAX_INPUT = 1000, MAX_ACTIONS = 12, MAX_QUANTITY = 60;
-export function createPlanTools(MANIFEST){
+export function createPlanTools(MANIFEST,{tutorial=false}={}){
 function schemaFor(manifest){
   // SEM tipos-união. `number|null` e `string|null` com null no enum forçam
   // backtracking na decodificação restrita e foi o que levou 206s no Nano.
@@ -120,6 +120,9 @@ const ORDINAIS = {primeira:1,primeiro:1,segunda:2,segundo:2,terceira:3,terceiro:
   quarta:4,quarto:4,quinta:5,quinto:5,sexta:6,sexto:6,setima:7,'sétima':7,oitava:8};
 const RE_PASSO_ORDINAL = new RegExp('\\bn[ao] ('+Object.keys(ORDINAIS).join('|')+') (?:passada|passo)\\b');
 const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:6,sete:7,oito:8};
+const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
+                oito:8,nove:9,dez:10};
+const RE_DURACAO = new RegExp('\\b(?:em|por|durante) (\\d+(?:\\.\\d+)?|'+Object.keys(NUMEXT).join('|')+') segundos?\\b');
 
 const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -139,6 +142,7 @@ const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
   '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
+const RE_CONTINUO = /\b(?:sem (?:parar|pausas?|interrupcao|interrupcoes)|continuamente|continu[ae] (?:correndo|andando|caminhando|rastejando))\b/;
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
@@ -163,7 +167,10 @@ function splitClauses(t){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
               const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
-              if(!previous || repeated) out.push(part);
+              const novoDestino=previous && RE_DURACAO.test(previous) &&
+                RE_VERBO.some(([re])=>command.match(re)?.index===0) &&
+                MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
+              if(!previous || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
             return out;
@@ -208,7 +215,17 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
           ate_tipo, ate_quantidade, ate_alvo, corrigida, repetir};
 }
 
-const alvoExplicitoEm = (texto, alvo) => new RegExp('\\bate (?:[ao]s? )?'+alvo+'\\b').test(texto);
+function expressaoAlvo(alvo, flags){
+  const prefixo = '\\bate (?:[ao]s? )?';
+  const fim = '(?:fim|final)';
+  const qualificador = ' d[ao]s?';
+  const fimDaFase = fim+'(?:'+qualificador+' (?:fase|percurso|caminho)|(?!'+qualificador+'\\b))';
+  const nome = alvo==='chegada' ? '(?:chegada|(?:ponto )?b|'+fimDaFase+')' : alvo;
+  return new RegExp(prefixo+'(?:'+nome+'|'+fim+qualificador+' '+alvo+')\\b', flags);
+}
+const alvoExplicitoEm = (texto, alvo) => expressaoAlvo(alvo).test(texto);
+const ocultarChegada = texto => MANIFEST.includes('chegada')
+  ? texto.replace(expressaoAlvo('chegada','g'),match=>' '.repeat(match.length)) : texto;
 
 function parse(frase){
   const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
@@ -226,10 +243,12 @@ function parse(frase){
   });
 
   const plano = [], alvosExplicitos = [];
+  let continuo;
   for(const cl of splitClauses(limpo)){
+    const movimentos = ocultarChegada(cl);
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
-    for(const [re,v] of RE_INT) if(re.test(cl)){ intensidade=v; break; }
+    for(const [re,v] of RE_INT) if(re.test(movimentos)){ intensidade=v; break; }
     for(const [re,v] of RE_EQ)  if(re.test(cl)){ equilibrio=v;  break; }
 
     // ritmo: "a cada N segundos" com dois verbos → desenrola
@@ -237,7 +256,7 @@ function parse(frase){
     if(ritmo){
       const per = +ritmo[1];
       const vs = [];
-      for(const [re,v] of RE_VERBO) if(re.test(cl) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
+      for(const [re,v] of RE_VERBO) if(re.test(movimentos) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
       const par = vs.length>=2 ? vs.slice(0,2).reverse() : [vs[0]||'andar','parar'];
       const vezes = contagens.length ? contagens.shift() : 4;
       if(vezes > 6) throw Error("Ritmo excede 12 ações");
@@ -249,7 +268,7 @@ function parse(frase){
     // verbos presentes na cláusula, em ordem de aparição
     const achados = [];
     for(const [re,v] of RE_VERBO){
-      const m = cl.match(re);
+      const m = movimentos.match(re);
       if(m) achados.push({v, i:m.index});
     }
     if(!achados.length) continue;
@@ -263,7 +282,7 @@ function parse(frase){
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?)\\b')))) { ate_tipo='passos'; qtd=NUMPAL[m[1]]; }
     else if((m = cl.match(/(\d+) bracadas?/)))                      { ate_tipo='bracadas'; qtd=+m[1]; }
     else if((m = cl.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+') bracadas?')))) { ate_tipo='bracadas'; qtd=NUMPAL[m[1]]; }
-    else if((m = cl.match(/(?:em|por|durante) (\d+(?:\.\d+)?) segundos?/)))    { ate_tipo='tempo'; qtd=+m[1]; }
+    else if((m = cl.match(RE_DURACAO)))                            { ate_tipo='tempo'; qtd=NUMEXT[m[1]] ?? +m[1]; }
     else {
       const destinos = MANIFEST.filter(n => alvoExplicitoEm(cl,n));
       alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
@@ -282,7 +301,7 @@ function parse(frase){
                       : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
                       : !IMPULSIVOS.has(v);
     const alvoSeguro = alvoExplicito && RE_VERBO.filter(([,v])=>compat(v))
-      .flatMap(([re])=>Array.from(cl.matchAll(new RegExp(re.source,'g')))).length===1;
+      .flatMap(([re])=>Array.from(movimentos.matchAll(new RegExp(re.source,'g')))).length===1;
     let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
     achados.forEach((a, k) => {
@@ -290,6 +309,7 @@ function parse(frase){
       else if(k === iCond){
         const passo = acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo);
         if(alvoSeguro && passo.ate_tipo==='alvo') alvosExplicitos.push(plano.length);
+        if(tutorial && passo.ate_tipo==='sempre' && RE_CONTINUO.test(cl)) continuo=passo;
         plano.push(passo);
       }
       else if(a.v==='parar' || a.v==='agachar')
@@ -298,7 +318,12 @@ function parse(frase){
                                                 ate_tipo==='passos'?qtd:2));
     });
   }
-  return {plano, descartes, alvosExplicitos};
+  const continuoAteChegada = continuo && plano.at(-1)===continuo && MANIFEST.includes('chegada') ? plano.length-1 : -1;
+  if(continuoAteChegada>=0){
+    continuo.ate_tipo='alvo';
+    continuo.ate_alvo='chegada';
+  }
+  return {plano, descartes, alvosExplicitos, continuoAteChegada};
 }
 
 function parsePlano(txt){
@@ -368,8 +393,6 @@ function expandirImpulsos(plano){
 // A LLM erra número com frequência: troca 7 por 8, ou descarta a contagem e põe
 // um alvo no lugar. Reconciliamos as contagens com o texto cru, sem substituir
 // condições de passos que o modelo já declarou, salvo um ordinal que marca o salto.
-const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
-                oito:8,nove:9,dez:10};
 const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
 const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
@@ -385,9 +408,10 @@ const RE_COUNT_ONLY_PREFIX = /^(?:(?:so|somente|apenas|por|durante|exatamente)\b
 const isStepVerb = verbo => verbo==='correr' || verbo==='andar';
 
 function findCountVerb(text, last=true){
+  const movimentos=ocultarChegada(text);
   let result=null;
   for(const [re,verbo] of RE_VERBO)
-    for(const match of text.matchAll(new RegExp(re.source,'g')))
+    for(const match of movimentos.matchAll(new RegExp(re.source,'g')))
       if(!result || (last ? match.index>result.index : match.index<result.index))
         result={verbo,index:match.index,end:match.index+match[0].length};
   return result;
@@ -627,12 +651,17 @@ function reduzirAcoesExcedentes(plano, base, nums){
 
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
+  const continuo=base.continuoAteChegada;
+  if(continuo>=0 && !nums.some(c=>c.sourceIndex===continuo && combina(base.plano[continuo],c))){
+    base={...base,alvosExplicitos:[...base.alvosExplicitos,continuo]};
+  }
   const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();
   for(const i of base.alvosExplicitos){
     const {verbo,ate_alvo}=base.plano[i];
+    if(nums.some(c=>c.tipo==='tempo' && c.sourceIndex===i && c.verbo===verbo)) continue;
     const source=slots(base.plano,verbo), emitted=slots(actions,verbo);
     if(source.length!==emitted.length) continue;
     const index=emitted[source.indexOf(i)], action=actions[index];

@@ -5,7 +5,7 @@ import {createClock} from './clock.js';
 const W=1800,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
-let planTools=createPlanTools(MANIFEST);
+let planTools=createPlanTools(MANIFEST,FASES[0]);
 let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
 let ultimoErroModelo=null,ultimaLatencia=null,ultimoContexto=null,ultimaVoz=null;
 const latencias=[];
@@ -272,13 +272,19 @@ function draw(){
   const sceneWidth = $('cv').clientWidth || W;
   const labelSize = blueprint ? 9 : Math.max(9, 11*W/sceneWidth/S);
   g.font = labelSize+'px "IBM Plex Mono", monospace';
+  const tutorial = FASES[faseAtual].tutorial;
+  if(tutorial){
+    g.fillStyle = col('--trace');
+    g.fillText('A', START_X/S, G2-60);
+  }
   for(const n of Object.keys(ZONES)){
     const z = ZONES[n];
     g.fillStyle = col('--zone');
     g.fillRect(z.x0/S, G2-56, (z.x1-z.x0)/S, 56);
     g.fillStyle = col('--trace');
-    const labelWidth = g.measureText(n)?.width || 0;
-    g.fillText(n, Math.max(camX+2, Math.min(z.x0/S+2, camX+w-labelWidth-3)), G2-60);
+    const label = tutorial && n==='chegada' ? 'B · chegada' : n;
+    const labelWidth = g.measureText(label)?.width || 0;
+    g.fillText(label, Math.max(camX+2, Math.min(z.x0/S+2, camX+w-labelWidth-3)), G2-60);
   }
 
   // solo com o vão do buraco
@@ -372,7 +378,8 @@ function tick(now){
   $('hAcao').textContent=a ? a.verbo : runner ? 'plano concluído' : '—';
   $('hVerdict').textContent=verdict;
   $('hVerdict').className='verdict '+(verdict.startsWith('chegou')?'win':verdict?'lose':'');
-  $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':'Escreva sua ordem e veja o que acontece.');
+  $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':
+    FASES[faseAtual].tutorial?'':'Escreva sua ordem e veja o que acontece.');
   renderPlan();
   requestAnimationFrame(tick);
 }
@@ -401,7 +408,8 @@ function renderPlan(){
   const ol = $('plan');
   if(!runner) lastPlanKey='';
   if(!runner || !runner.plano.length){
-    ol.innerHTML = '<li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li>';
+    const empty = FASES[faseAtual].tutorial && !blueprint ? 'Nenhum plano ainda.' : 'Nenhum plano ainda. Escreva uma instrução e execute.';
+    ol.innerHTML = '<li class="empty" style="display:block">'+empty+'</li>';
     $('src').textContent='—';
     $('erro').textContent='';
     $('discard').textContent='';
@@ -444,15 +452,19 @@ function renderPlan(){
 
 function carregarFase(i){
   faseAtual = i;
-  OBSTACULOS = FASES[i].obstaculos;
-  ZONES      = FASES[i].zones;
+  const fase = FASES[i];
+  OBSTACULOS = fase.obstaculos;
+  ZONES      = fase.zones;
   MANIFEST   = Object.keys(ZONES);
   $('levelManifest').textContent=JSON.stringify(MANIFEST);
-  ORCAMENTO  = wordBudget(FASES[i]);
-  $('levelGoal').textContent=FASES[i].nome + ' · Chegue ao outro lado sem cair nos espinhos.';
+  ORCAMENTO  = wordBudget(fase);
+  document.body.dataset.tutorial=String(Boolean(fase.tutorial));
+  $('levelGoal').textContent=fase.nome + (fase.tutorial ? '' : ' · Chegue ao outro lado sem cair nos espinhos.');
+  cv.setAttribute('aria-label',fase.tutorial ? fase.nome + ': percurso do ponto A ao ponto B' :
+    'Cena de One Prompt Man: evite os espinhos e chegue ao outro lado');
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
   invalidateCompilation();
-  planTools=createPlanTools(MANIFEST);
+  planTools=createPlanTools(MANIFEST,fase);
   ({acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
@@ -479,7 +491,8 @@ $('run').addEventListener('click',async()=>{
     if(id!==requestId || level!==faseAtual) return;
     lastDescartes=result.descartes;lastFonte=result.fonte;
     resetLevel(result.plano,frase);
-    if(!result.plano.length) $('inputFeedback').textContent='Não entendi a ordem. Use verbos como correr, andar ou pular e diga quando trocar de movimento.';
+    if(!result.plano.length) $('inputFeedback').textContent=FASES[level].tutorial && !blueprint ? 'Não entendi a ordem.' :
+      'Não entendi a ordem. Use verbos como correr, andar ou pular e diga quando trocar de movimento.';
     else $('inputFeedback').textContent='';
     renderPlan();
   }catch(e){
