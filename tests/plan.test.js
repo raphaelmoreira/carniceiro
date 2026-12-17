@@ -190,6 +190,27 @@ test('nem negates its own movement and count without changing a coordinated run'
   }
 });
 
+test('nem does not split a goal from a run when it negates no game movement',()=>{
+  const phrase='Corra sem tropeçar e nem cair até a chegada';
+  const model=t.parsePlano('correr').map(t.daIA);
+  const base=t.parse(phrase);
+  for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
+  }
+});
+
+test('a negated periodic stop does not synthesize a rhythm',()=>{
+  for(const separator of [' e ', ', ']){
+    const phrase='Corra até a chegada'+separator+'nem pare a cada 2 segundos';
+    const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+    const base=t.parse(phrase);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
+    }
+  }
+  assert.deepEqual(t.compileDeterministic('nem pare a cada 2 segundos').plano,[]);
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);

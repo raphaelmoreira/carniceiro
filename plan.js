@@ -165,7 +165,7 @@ const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b
 const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 const RE_COORDENACAO = /\be\s+/;
 const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
-const RE_NEM_INICIAL = /^nem /;
+const iniciaComMovimentoNegadoPorNem = trecho => trecho.startsWith('nem ') && trecho.search(RE_VERBO_NEGADO)===0;
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
@@ -179,7 +179,8 @@ function splitClauses(t){
               const novoDestino=previous && verbo && (RE_DURACAO.test(previous) ||
                 (IMPULSIVOS.has(verbo) && RE_CICLOS.test(previous))) &&
                 MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
-              if(!previous || RE_NEM_INICIAL.test(part) || RE_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push(part);
+              if(!previous || iniciaComMovimentoNegadoPorNem(part) ||
+                 iniciaComMovimentoNegadoPorNem(previous) || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
             return out;
@@ -258,6 +259,7 @@ function parse(frase){
   let continuo;
   for(const cl of splitClauses(limpo)){
     const movimentos = ocultarChegada(cl);
+    if(iniciaComMovimentoNegadoPorNem(cl) && !RE_VERBO.some(([re])=>re.test(movimentos))) continue;
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
     for(const [re,v] of RE_INT) if(re.test(movimentos)){ intensidade=v; break; }
@@ -704,7 +706,11 @@ function reconciliarPlano(plano, frase, base){
   if(continuo>=0 && !nums.some(c=>c.sourceIndex===continuo && combina(base.plano[continuo],c))){
     base={...base,alvosExplicitos:[...base.alvosExplicitos,continuo]};
   }
-  const reduced=reduzirAcoesExcedentes(plano,base,nums);
+  const movimentosNegadosPorNem=new Set([...norm(frase).replace(RE_PROPOSITO,' ').matchAll(RE_VERBO_NEGADO)]
+    .filter(([trecho])=>trecho.startsWith('nem '))
+    .map(([trecho])=>findCountVerb(trecho.slice(4))?.verbo));
+  for(const {verbo} of base.plano) movimentosNegadosPorNem.delete(verbo);
+  const reduced=reduzirAcoesExcedentes(plano.filter(a=>!movimentosNegadosPorNem.has(a.verbo)),base,nums);
   const actions=casarContagens(alinharImpulsosContados(reduced,base.plano,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
