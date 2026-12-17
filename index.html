@@ -59,6 +59,7 @@
   .brand{display:flex;align-items:center;gap:18px;margin-right:auto;max-width:100%}
   .brand h1{min-width:0}
   .brand-logo{display:block;width:268px;max-width:100%;height:auto}
+  .brand-logo .brand-prompt{stroke:var(--alert)}
   .sub{color:var(--muted);font-size:13px}
   .brand .sub{width:auto;max-width:90px;flex:0 0 auto;font-size:12px;line-height:1.4;margin:0}
   .model{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
@@ -196,7 +197,7 @@
     background-size:40px 40px;
   }
   body[data-mode="player"] .blueprint-only{display:none!important}
-  body[data-mode="player"] .brand-logo{padding:8px;background:#EFF5FF}
+  body[data-mode="player"] .brand-logo{color:#fff}
   body[data-mode="player"] .wrap{max-width:1040px;padding-top:32px}
   body[data-mode="player"] .cols{grid-template-columns:1fr;max-width:720px;margin:20px auto 0}
   body[data-mode="player"] .hud>div:not(.verdict){display:none}
@@ -228,7 +229,36 @@
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1><img class="brand-logo" src="./assets/one-prompt-man.svg" width="468" height="100" alt="One Prompt Man"></h1>
+      <h1>
+        <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" width="468" height="100" viewBox="0 0 468 100" role="img" aria-label="One Prompt Man"
+          fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <g stroke-width="4">
+            <path d="M8 18Q36 13 67 17L78 28 76 73Q56 76 37 74L16 88 18 74 7 73Q4 48 8 18Z"/>
+            <path d="m15 34 8 6-8 6m1 9 8-1"/>
+            <circle cx="52" cy="32" r="5"/>
+            <path d="m48 42 7 12m-19-6 12-6 14 2m-7 10-9 10-9-3m18-7 10 6 6-5"/>
+          </g>
+          <g stroke-width="6">
+            <path d="M108 31C98 32 90 45 90 56C90 64 94 69 101 68C112 67 120 53 120 42C120 35 116 30 108 31Z"/>
+            <path d="M125 68Q129 49 134 32Q139 47 149 66L157 29"/>
+            <path d="M184 30L168 32 160 67 179 65M164 51L177 49"/>
+          </g>
+          <g class="brand-prompt" stroke-width="6.5">
+            <path d="M193 68L201 31C215 26 224 31 221 41C219 48 210 53 197 52"/>
+            <path d="M224 67L232 31C248 27 256 32 252 40C249 46 242 49 229 50Q238 57 245 67"/>
+            <path d="M273 31C263 32 256 46 256 56C255 64 259 69 266 68C277 66 284 53 285 43C285 35 281 30 273 31Z"/>
+            <path d="M287 68L298 32 303 55 319 29 315 67"/>
+            <path d="M325 68L333 31C346 27 356 31 353 41C351 49 342 53 329 52"/>
+            <path d="M358 33Q371 30 384 31M371 32L362 68"/>
+            <path stroke-width="3.5" d="M200 80Q276 72 354 76"/>
+          </g>
+          <g stroke-width="6">
+            <path d="M384 68L396 33 401 55 417 29 413 66"/>
+            <path d="M419 68Q428 47 438 30L442 67M424 56L441 53"/>
+            <path d="M448 68L453 32Q455 48 460 65L465 29"/>
+          </g>
+        </svg>
+      </h1>
       <p class="sub">Você narra.<br>Ele tenta.</p>
     </div>
     <div class="motor blueprint-only">
