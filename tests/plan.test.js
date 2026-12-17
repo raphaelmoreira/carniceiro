@@ -581,6 +581,24 @@ test('repeating one explicit destination does not make it ambiguous',()=>{
   assert.equal(t.reconciliarPlano(via,phrase,base)[0].ate_alvo,'chegada');
 });
 
+test('purpose clauses leave subsequent counted movement after sequence boundaries',()=>{
+  for(const [purpose,boundary] of [
+    ['para nunca cair','e depois'],['para não cair',', depois'],
+    ['para nunca cair','então'],['pra não cair','em seguida']
+  ]){
+    const phrase=`Corra por 2 segundos ${purpose} ${boundary} dê três cambalhotas`;
+    const {plano,descartes}=t.compileDeterministic(phrase);
+    const model=t.parsePlano('correr 2s').map(t.daIA);
+    const reconciled=t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)));
+    assert.deepEqual(descartes,[t.norm(purpose)],phrase);
+    for(const plan of [plano,reconciled]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+        ['correr','tempo',2],...Array.from({length:3},()=>['cambalhota','imediato',null])
+      ],phrase);
+    }
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
