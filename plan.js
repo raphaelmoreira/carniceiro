@@ -130,20 +130,25 @@ const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/\s+/g,' ').trim();
 
+const CAMBALHOTA = 'ca[mn]balho[tp]as?';
 const PADROES_VERBO = [
-  [/\b(cambalhot|mortal|rolament|estrel|pirueta|giro)\w*/, 'cambalhota'],
+  [new RegExp('\\b(?:'+CAMBALHOTA+'\\b|(?:cambalhot|mortal|rolament|estrel|pirueta|giro)\\w*)'), 'cambalhota'],
   [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
   [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
-  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\bfic(a|ar) parad/, 'parar'],
+  [/\bpar(a|e|ar|ando|ada)\b|\besper(a|e|ar|ando)\b|\b(?:fic(?:a|ar)|fique) (?:parad[oa]s?|imove(?:l|is))\b/, 'parar'],
   [/\b(corr|correndo)/, 'correr'],
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
-const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
+const NEGACAO_ISOLADA = '(?:nem|nunca)';
+const PREFIXO_NEGADO = '\\b(?:nao|sem|'+NEGACAO_ISOLADA+') ';
+const RE_NEGACAO_ISOLADA = new RegExp('^'+NEGACAO_ISOLADA+' ');
+const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|dar|faca|faz|fazer) (?:(?:\\d+|'+Object.keys(NUMEXT).join('|')+') )?';
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
-  [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
+  [new RegExp('(?<!'+PREFIXO_NEGADO+(IMPULSIVOS.has(verbo) ? '|'+IMPULSO_NEGADO : '')+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
-  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
+  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')|'+IMPULSO_NEGADO+
+  '(?:'+PADROES_VERBO.filter(([,verbo])=>IMPULSIVOS.has(verbo)).map(([re])=>re.source).join('|')+')','g');
 const RE_CONTINUO = /\b(?:sem (?:parar|pausas?|interrupcao|interrupcoes)|continuamente|continu[ae] (?:correndo|andando|caminhando|rastejando))\b/;
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
@@ -154,17 +159,25 @@ const RE_EQ = [
   [/com cuidado|cuidadosament|com equilibri|firme|com jeito/, 'firme'],
   [/descuidado|sem medo|doid|desesperad|desengoncad|de qualquer jeito/, 'descuidado'],
 ];
-// cláusulas de propósito — descartadas, mas doam contagens explícitas
+const PONTO = /(?<!\d)\.|\.(?!\d)/;
+const MARCADOR_SEQUENCIA = /depois\b|entao\b|em seguida\b|ai\b(?= )/;
+const SEQUENCIA = new RegExp(PONTO.source+'|\\b(?:'+MARCADOR_SEQUENCIA.source+')|\\be entao\\b');
+const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
+// cláusulas de propósito — descartadas
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
-const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
-const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
-const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
+const INICIO_PROPOSITO = /\bpra\b|\bpara (?:que\b|n[ãa]o\b|nunca\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b/;
+const FIM_PROPOSITO = '[,;]|'+PONTO.source+'|\\be (?:'+MARCADOR_SEQUENCIA.source+')';
+const RE_PROPOSITO = new RegExp('(?:'+INICIO_PROPOSITO.source+')(?:(?!'+FIM_PROPOSITO+').)*','g');
+const RE_REPETICOES_RITMO = new RegExp('^(?:para|pra) repetir (?:[a-z]+ )*?(\\d+|'+Object.keys(NUMEXT).join('|')+') (?:vezes|vez)\\b');
+const RE_COORDENACAO = /\be\s+/;
+const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
+const iniciaComMovimentoNegado = trecho => RE_NEGACAO_ISOLADA.test(trecho) && trecho.search(RE_VERBO_NEGADO)===0;
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
           .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
-            const parts=cl.split(/\be\s+/),out=[];
+            const parts=cl.split(RE_COORDENACAO),out=[];
             for(const part of parts){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
@@ -173,7 +186,8 @@ function splitClauses(t){
               const novoDestino=previous && verbo && (RE_DURACAO.test(previous) ||
                 (IMPULSIVOS.has(verbo) && RE_CICLOS.test(previous))) &&
                 MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
-              if(!previous || repeated || novoDestino) out.push(part);
+              if(!previous || iniciaComMovimentoNegado(part) ||
+                 iniciaComMovimentoNegado(previous) || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
             return out;
@@ -238,13 +252,10 @@ function parse(frase){
   const descartes = [];
   const contagens = [];
 
-  // extrai e remove propósitos, guardando as contagens explícitas de dentro
   const limpo = raw.replace(RE_PROPOSITO, m => {
     descartes.push(m.trim());
-    const n = m.match(/\b(\d+)\b/);
-    if(n) contagens.push(+n[1]);
-    const p = m.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+')\\b'));
-    if(p) contagens.push(NUMPAL[p[1]]);
+    const repeticoes=m.match(RE_REPETICOES_RITMO)?.[1];
+    if(repeticoes) contagens.push(NUMEXT[repeticoes] ?? +repeticoes);
     return ' ';
   });
 
@@ -252,6 +263,7 @@ function parse(frase){
   let continuo;
   for(const cl of splitClauses(limpo)){
     const movimentos = ocultarChegada(cl);
+    if(iniciaComMovimentoNegado(cl) && !RE_VERBO.some(([re])=>re.test(movimentos))) continue;
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
     for(const [re,v] of RE_INT) if(re.test(movimentos)){ intensidade=v; break; }
@@ -405,9 +417,10 @@ const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
 const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
   '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_PULAR.source + ')';
+const UNIDADE_CAMBALHOTA = new RegExp('^(?:'+CAMBALHOTA+'|pirueta|mortal)');
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
-  '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
+  '(passos?|passadas?|bra[cç]adas?|segundos?|'+CAMBALHOTA+'\\b|piruetas?|morta(?:l|is)\\b(?! carpad[oa]s?\\b)|pulos?|saltos?|vezes|vez)|' +
   RE_SALTO_ORDINAL,
   'gi');
 const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
@@ -456,8 +469,8 @@ function contagensDaFrase(f){
   const stepText=text.replace(/(\d),(\d)/g,'$1.$2');
   for(const m of text.matchAll(RE_CONTAGEM)){
     const prefix=text.slice(0,m.index);
-    const clausePrefix=prefix.split(RE_STEP_CLAUSE_BREAK).at(-1);
-    const negado=[...clausePrefix.matchAll(RE_VERBO_NEGADO)].at(-1);
+    const clausePrefix=prefix.split(RE_NEGATION_CLAUSE_BREAK).at(-1);
+    const negado=[...(clausePrefix+m[0]).matchAll(RE_VERBO_NEGADO)].findLast(match=>match.index<clausePrefix.length);
     if(negado && negado.index>(findCountVerb(clausePrefix)?.index ?? -1)) continue;
     const ordinal = m[3];
     const n = ordinal ? ORDINAIS[ordinal] : /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
@@ -466,7 +479,7 @@ function contagensDaFrase(f){
     if(/^passo|^passada/.test(u))            tipo = 'passos';
     else if(/^brac/.test(u))                 tipo = 'bracadas';
     else if(/^segundo/.test(u))              tipo = 'tempo';
-    else if(/^cambalhota|^pirueta|^mortal/.test(u)) tipo = 'rep:cambalhota';
+    else if(UNIDADE_CAMBALHOTA.test(u))      tipo = 'rep:cambalhota';
     else if(/^pulo|^salto/.test(u))          tipo = 'rep:pular';
     else                                     tipo = 'rep:*';
     if(n > 0){
@@ -669,13 +682,40 @@ function reduzirAcoesExcedentes(plano, base, nums){
   return actions;
 }
 
+function alinharImpulsosContados(plano, source, nums){
+  const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
+  const emittedVerbs=new Set(emitted.map(g=>g.verbo));
+  const temPulo=source.some(a=>a.verbo==='pular');
+  let cursor=0;
+  const repaired=[];
+  for(const {verbo,items} of requested){
+    const contado=IMPULSIVOS.has(verbo) && items.every(({action,index})=>
+      nums.some(c=>c.sourceIndex===index && c.tipo.startsWith('rep:') && combina(action,c)));
+    if(contado && verbo==='cambalhota' && !temPulo &&
+       emitted[cursor]?.verbo==='pular' && emitted[cursor+1]?.verbo===verbo) cursor++;
+    if(emitted[cursor]?.verbo===verbo){
+      repaired.push(...emitted[cursor++].items.map(({action})=>action));
+    }else if(contado && !emittedVerbs.has(verbo)){
+      repaired.push(...items.map(({action})=>action));
+    }else{
+      return plano;
+    }
+  }
+  return cursor===emitted.length ? repaired : plano;
+}
+
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
   const continuo=base.continuoAteChegada;
   if(continuo>=0 && !nums.some(c=>c.sourceIndex===continuo && combina(base.plano[continuo],c))){
     base={...base,alvosExplicitos:[...base.alvosExplicitos,continuo]};
   }
-  const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
+  const movimentosNegados=new Set([...norm(frase).replace(RE_PROPOSITO,' ').matchAll(RE_VERBO_NEGADO)]
+    .filter(([trecho])=>RE_NEGACAO_ISOLADA.test(trecho))
+    .map(([trecho])=>findCountVerb(trecho.replace(RE_NEGACAO_ISOLADA,''))?.verbo));
+  for(const {verbo} of base.plano) movimentosNegados.delete(verbo);
+  const reduced=reduzirAcoesExcedentes(plano.filter(a=>!movimentosNegados.has(a.verbo)),base,nums);
+  const actions=casarContagens(alinharImpulsosContados(reduced,base.plano,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();

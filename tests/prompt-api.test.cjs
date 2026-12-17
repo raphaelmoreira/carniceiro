@@ -349,6 +349,26 @@ test('Edge accepts a model pause when jumping is explicitly negated',async()=>{
   assert.deepEqual(Array.from(result.plano,a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['parar','tempo',2]]);
 });
 
+test('the source restores counted tumbles missing from an otherwise matching model plan',async()=>{
+  for(const [phrase,response,verbs] of [
+    ['corra e de três canbalhotas.','correr',['correr','cambalhota','cambalhota','cambalhota']],
+    ['corra e de três canbalhotas.','correr\ncambalhota',['correr','cambalhota','cambalhota','cambalhota']],
+    ['corra e de três canbalhotas.','correr\npular\ncambalhota',['correr','cambalhota','cambalhota','cambalhota']],
+    ['pule e dê três cambalhotas','pular\ncambalhota',['pular','cambalhota','cambalhota','cambalhota']],
+    ['Dê dois pulos e corra','correr',['pular','pular','correr']],
+    ['corra e não dê três canbalhotas','correr',['correr']],
+    ['corra 3 passos, sem dar três cambalhotas','correr 3p',['correr']],
+    ['corra 3 passos, sem fazer três canbalhópas','correr 3p',['correr']]
+  ]){
+    const h=harness({edge:true,api:{availability:async()=>'available',create:async()=>({
+      prompt:async()=>response,destroy(){}
+    })}});
+    const result=await h.ctx.compile(phrase);
+    assert.match(result.fonte,/^IA local do Edge/);
+    assert.deepEqual(Array.from(result.plano,a=>a.verbo),verbs,phrase);
+  }
+});
+
 test('session status updates preserve its blueprint-only visibility',()=>{
   const h=harness();
   h.ctx.pintaSessao();

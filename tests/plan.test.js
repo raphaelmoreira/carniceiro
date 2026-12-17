@@ -102,6 +102,24 @@ test('fallback applies explicit repetitions and numbers before final validation'
   assert.throws(()=>t.compileDeterministic('pula 13 vezes'));
 });
 
+test('fallback counts misspelled tumbles without guessing unknown speech words',()=>{
+  for(const [phrase,verbs] of [
+    ['corra e de três canbalhotas.',['correr','cambalhota','cambalhota','cambalhota']],
+    ['Uja e de três canbalhópas.',['cambalhota','cambalhota','cambalhota']]
+  ]){
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),verbs);
+  }
+});
+
+test('a named carpado maneuver keeps the model takeoff and rotations',()=>{
+  const phrase='dá um mortal carpado triplo';
+  const response='pular forte\ncambalhota forte\ncambalhota forte';
+  const plan=t.reconciliarPlano(t.parsePlano(response).map(t.daIA),phrase,t.parse(phrase));
+  assert.deepEqual(t.normalizePlan(plan).map(a=>[a.verbo,a.intensidade]),[
+    ['pular','forte'],['cambalhota','forte'],['cambalhota','forte']
+  ]);
+});
+
 test('a stop duration cannot replace the preceding run destination',()=>{
   const p=t.compileDeterministic('corre até chegada, pare por 2 segundos').plano;
   assert.equal(p[0].ate_tipo,'alvo');
@@ -131,6 +149,104 @@ test('counts on negated actions do not overwrite the preceding action',()=>{
   assert.deepEqual(t.compileDeterministic(phrase).plano.map(fields),[['andar','tempo',2]]);
   const via=t.parsePlano('andar 2s').map(t.daIA);
   assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(fields),[['andar','tempo',2]]);
+});
+
+test('a negated tumble count does not replace the earlier tumble destination',()=>{
+  for(const phrase of [
+    'dê cambalhotas até a chegada, não dê três canbalhotas',
+    'dê cambalhotas até a chegada e não dê três canbalhotas'
+  ]){
+    const base=t.parse(phrase);
+    const model=t.parsePlano('cambalhota chegada').map(t.daIA);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['cambalhota','alvo','chegada']],phrase);
+    }
+  }
+});
+
+test('a negated tumble does not suppress a step count in the next clause',()=>{
+  for(const separator of [' e ', ', ']){
+    const phrase='não dê cambalhotas'+separator+'só 8 passos correndo';
+    const base=t.parse(phrase);
+    const model=t.parsePlano('correr').map(t.daIA);
+    const plan=t.normalizePlan(t.reconciliarPlano(model,phrase,base));
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['correr','passos',8]],phrase);
+  }
+});
+
+test('nem negates its own movement and count without changing a coordinated run',()=>{
+  for(const separator of [' e ', ', ']){
+    for(const phrase of [
+      'não pare'+separator+'nem dê três cambalhotas, corra até a chegada',
+      'corra até a chegada e não pule'+separator+'nem pare por três segundos',
+      'não pule'+separator+'nem pare por três segundos e corra até a chegada'
+    ]){
+      const base=t.parse(phrase);
+      const model=t.parsePlano('correr chegada').map(t.daIA);
+      for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+        assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']],phrase);
+      }
+    }
+  }
+});
+
+test('nem does not split a goal from a run when it negates no game movement',()=>{
+  const phrase='Corra sem tropeçar e nem cair até a chegada';
+  const model=t.parsePlano('correr').map(t.daIA);
+  const base=t.parse(phrase);
+  for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
+  }
+});
+
+test('a negated periodic stop does not synthesize a rhythm',()=>{
+  for(const separator of [' e ', ', ']){
+    const phrase='Corra até a chegada'+separator+'nem pare a cada 2 segundos';
+    const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+    const base=t.parse(phrase);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
+    }
+  }
+  assert.deepEqual(t.compileDeterministic('nem pare a cada 2 segundos').plano,[]);
+});
+
+test('nem pare does not remove a separate positive request to stay still or wait',()=>{
+  const fields=a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo];
+  for(const pause of ['fique imóvel','fique parado','espere']){
+    const phrase=pause+' 2 segundos, depois corra até a chegada e nem pare';
+    const model=t.parsePlano('parar 2s\ncorrer chegada').map(t.daIA);
+    const base=t.parse(phrase);
+    const expected=[['parar','tempo',2,null],['correr','alvo',null,'chegada']];
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(fields),expected,phrase);
+    assert.deepEqual(t.normalizePlan(t.reconciliarPlano(model,phrase,base)).map(fields),expected,phrase);
+  }
+  const phrase='corra até a chegada e nem fique imóvel por dois segundos';
+  const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+  assert.deepEqual(t.reconciliarPlano(model,phrase,t.parse(phrase)).map(fields),[['correr','alvo',null,'chegada']]);
+});
+
+test('nunca prevents a pause without taking the run target',()=>{
+  for(const phrase of [
+    'corra até a chegada e nunca fique imóvel',
+    'corra até a chegada e nunca fique imóvel por dois segundos',
+    'corra até a chegada, nunca fique imóvel a cada 2 segundos'
+  ]){
+    const model=t.parsePlano('correr chegada\nparar 2s').map(t.daIA);
+    const base=t.parse(phrase);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']],phrase);
+    }
+  }
+});
+
+test('nunca prevents a negated count from replacing an earlier tumble target',()=>{
+  const phrase='dê cambalhotas até a chegada e nunca dê três cambalhotas';
+  const model=t.parsePlano('cambalhota chegada').map(t.daIA);
+  const base=t.parse(phrase);
+  for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['cambalhota','alvo','chegada']]);
+  }
 });
 
 test('sem parar does not suppress an explicit repetition count',()=>{
@@ -465,10 +581,57 @@ test('repeating one explicit destination does not make it ambiguous',()=>{
   assert.equal(t.reconciliarPlano(via,phrase,base)[0].ate_alvo,'chegada');
 });
 
+test('purpose clauses leave subsequent counted movement after sequence boundaries',()=>{
+  for(const [purpose,boundary] of [
+    ['para nunca cair','e depois'],['para não cair',', depois'],
+    ['para nunca cair',', então'],['pra não cair','e em seguida']
+  ]){
+    const phrase=`Corra por 2 segundos ${purpose} ${boundary} dê três cambalhotas`;
+    const {plano,descartes}=t.compileDeterministic(phrase);
+    const model=t.parsePlano('correr 2s').map(t.daIA);
+    const reconciled=t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)));
+    assert.deepEqual(descartes,[t.norm(purpose)],phrase);
+    for(const plan of [plano,reconciled]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[
+        ['correr','tempo',2],...Array.from({length:3},()=>['cambalhota','imediato',null])
+      ],phrase);
+    }
+  }
+});
+
+test('a bare sequence word inside a purpose cannot add a negated tumble',()=>{
+  const phrase='corra até a chegada para não ter que depois dar três cambalhotas';
+  const {plano,descartes}=t.compileDeterministic(phrase);
+  const model=t.parsePlano('correr chegada').map(t.daIA);
+  const reconciled=t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)));
+  assert.deepEqual(descartes,['para nao ter que depois dar tres cambalhotas']);
+  for(const plan of [plano,reconciled]){
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['correr','alvo','chegada']]);
+  }
+});
+
 test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   const phrase='ande e pare a cada 2 segundos para repetir 2 vezes. depois pule 3 vezes';
   const p=t.compileDeterministic(phrase).plano;
   assert.equal(p.filter(a=>a.verbo==='pular').length,3);
+});
+
+test('only explicit repeat instructions set rhythm cycles, not purpose quantities',()=>{
+  for(const [suffix,cycles] of [
+    ['para nunca ficar parado por mais de 10 segundos',4],
+    ['para não ficar parado por mais de 10 segundos',4],
+    ['pra desviar de três obstáculos',4],
+    ['para repetir 2 vezes',2],
+    ['pra repetir duas vezes',2],
+    ['para repetir o ciclo duas vezes',2],
+    ['para repetir a sequência inteira três vezes',3],
+    ['para repetir o ciclo 2 vezes',2]
+  ]){
+    const phrase='Corra e espere a cada 2 segundos '+suffix;
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),
+      Array.from({length:cycles},()=>[['correr','tempo',2],['parar','tempo',2]]).flat(),phrase);
+  }
 });
 
 test('surplus model lines cannot hide a later explicitly different intensity',()=>{
