@@ -164,6 +164,16 @@ test('a negated tumble count does not replace the earlier tumble destination',()
   }
 });
 
+test('a negated tumble does not suppress a step count in the next clause',()=>{
+  for(const separator of [' e ', ', ']){
+    const phrase='não dê cambalhotas'+separator+'só 8 passos correndo';
+    const base=t.parse(phrase);
+    const model=t.parsePlano('correr').map(t.daIA);
+    const plan=t.normalizePlan(t.reconciliarPlano(model,phrase,base));
+    assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),[['correr','passos',8]],phrase);
+  }
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);

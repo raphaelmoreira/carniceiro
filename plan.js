@@ -163,11 +163,13 @@ const RE_EQ = [
 const RE_PROPOSITO = /(?:\bpra\b|\bpara (?:que\b|n[ãa]o\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b)[^,.;]*/g;
 const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
 const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
+const RE_COORDENACAO = /\be\s+/;
+const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
 
 function splitClauses(t){
   return t.split(RE_CLAUSE_BREAK)
           .map(s=>s.trim()).filter(Boolean).flatMap(cl=>{
-            const parts=cl.split(/\be\s+/),out=[];
+            const parts=cl.split(RE_COORDENACAO),out=[];
             for(const part of parts){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
@@ -460,7 +462,7 @@ function contagensDaFrase(f){
   const stepText=text.replace(/(\d),(\d)/g,'$1.$2');
   for(const m of text.matchAll(RE_CONTAGEM)){
     const prefix=text.slice(0,m.index);
-    const clausePrefix=prefix.split(RE_STEP_CLAUSE_BREAK).at(-1);
+    const clausePrefix=prefix.split(RE_NEGATION_CLAUSE_BREAK).at(-1);
     const negado=[...(clausePrefix+m[0]).matchAll(RE_VERBO_NEGADO)].findLast(match=>match.index<clausePrefix.length);
     if(negado && negado.index>(findCountVerb(clausePrefix)?.index ?? -1)) continue;
     const ordinal = m[3];
