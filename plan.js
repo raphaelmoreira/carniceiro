@@ -210,8 +210,10 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
 }
 
 function alvoExplicitoEm(texto, alvo){
-  const nome = alvo==='chegada' ? '(?:chegada|(?:ponto )?b|fim|final)' : alvo;
-  return new RegExp('\\bate (?:[ao]s? )?'+nome+'\\b').test(texto);
+  const prefixo = '\\bate (?:[ao]s? )?';
+  const fimQualificado = '(?:fim|final) d[ao]s? ';
+  const nome = alvo==='chegada' ? '(?:chegada|(?:ponto )?b|(?:fim|final)(?! d[ao]s?\\b))' : alvo;
+  return new RegExp(prefixo+'(?:'+nome+'|'+fimQualificado+alvo+')\\b').test(texto);
 }
 
 function parse(frase){

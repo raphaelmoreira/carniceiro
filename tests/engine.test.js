@@ -47,6 +47,23 @@ test('explicit finish names reach B in Fase 1 without local AI',()=>{
   }
 });
 
+test('the end of the ledge is the ledge, not the course finish',()=>{
+  const level=FASES.find(f=>f.id==='piloto');
+  const pilotTools=createPlanTools(Object.keys(level.zones));
+  for(const phrase of ['Corre até o fim da beirada','Corre até o final da beirada']){
+    const fallback=pilotTools.compileDeterministic(phrase).plano;
+    const viaModel=pilotTools.reconciliarPlano(
+      pilotTools.parsePlano('correr chegada').map(pilotTools.daIA),phrase,pilotTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.equal(plano[0].ate_alvo,'beirada',phrase);
+      const result=run(plano,{level});
+      assert.deepEqual(result.status,['ok']);
+      assert.equal(result.simulation.state().morto,false);
+      assert.ok(result.x>=level.zones.beirada.x0 && result.x<level.zones.beirada.x1);
+    }
+  }
+});
+
 test('explicit nonstop runs reach B in Fase 1 in fallback and reconciled model plans',()=>{
   const level=FASES[0];
   const tutorialTools=createPlanTools(Object.keys(level.zones),level);
