@@ -622,7 +622,10 @@ test('only explicit repeat instructions set rhythm cycles, not purpose quantitie
     ['para não ficar parado por mais de 10 segundos',4],
     ['pra desviar de três obstáculos',4],
     ['para repetir 2 vezes',2],
-    ['pra repetir duas vezes',2]
+    ['pra repetir duas vezes',2],
+    ['para repetir o ciclo duas vezes',2],
+    ['para repetir a sequência inteira três vezes',3],
+    ['para repetir o ciclo 2 vezes',2]
   ]){
     const phrase='Corra e espere a cada 2 segundos '+suffix;
     const {plano}=t.compileDeterministic(phrase);

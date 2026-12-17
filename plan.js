@@ -169,7 +169,7 @@ const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
 const INICIO_PROPOSITO = /\bpra\b|\bpara (?:que\b|n[ãa]o\b|nunca\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b/;
 const FIM_PROPOSITO = '[,;]|'+PONTO.source+'|\\be (?:'+MARCADOR_SEQUENCIA.source+')';
 const RE_PROPOSITO = new RegExp('(?:'+INICIO_PROPOSITO.source+')(?:(?!'+FIM_PROPOSITO+').)*','g');
-const RE_REPETICOES_RITMO = new RegExp('^(?:para|pra) repetir (\\d+|'+Object.keys(NUMEXT).join('|')+') (?:vezes|vez)\\b');
+const RE_REPETICOES_RITMO = new RegExp('^(?:para|pra) repetir (?:[a-z]+ )*?(\\d+|'+Object.keys(NUMEXT).join('|')+') (?:vezes|vez)\\b');
 const RE_COORDENACAO = /\be\s+/;
 const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
 const iniciaComMovimentoNegado = trecho => RE_NEGACAO_ISOLADA.test(trecho) && trecho.search(RE_VERBO_NEGADO)===0;
