@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FASES,GROUND,validateLevel,wordBudget,wordCount} from '../levels.js';
+import {FASES,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
 import {createPlanTools} from '../plan.js';
 import {createSimulation,DT} from '../engine.js';
 import {createClock} from '../clock.js';
@@ -10,6 +10,41 @@ const flat={id:'test',version:1,nome:'Teste',folga:10,obstaculos:[],
   zones:{chegada:{x0:10000,x1:10100,aberta:true}}};
 const tools=createPlanTools(['chegada']);
 const action=(v,i='normal',type='sempre',q=null)=>tools.acao(v,i,'normal',type,q);
+
+test('Fase 1 is the default flat course and one bare run stops safely before the finish',()=>{
+  const level=FASES[0];
+  assert.equal(level.id,'reta');
+  assert.deepEqual(level.obstaculos,[]);
+  const {plano}=tools.compileDeterministic('corre');
+  assert.equal(plano.length,1);
+  const result=run(plano);
+  assert.equal(result.simulation.levelId,level.id);
+  const state=result.simulation.state();
+  assert.equal(state.running,false);
+  assert.equal(state.morto,false);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
+  assert.deepEqual(result.status,['ok']);
+  assert.ok(START_X < state.P.pelvis.x && state.P.pelvis.x < level.zones.chegada.x0);
+  assert.ok(state.P.pelvis.y <= GROUND);
+  const stoppedAt=state.P.pelvis.x;
+  result.simulation.step();
+  assert.equal(result.simulation.state().P.pelvis.x,stoppedAt);
+});
+
+test('Fase 1 can be finished by chaining two bare runs',()=>{
+  const {plano}=tools.compileDeterministic('Corre e depois corre');
+  assert.equal(plano.length,2);
+  const result=run(plano);
+  assert.match(result.verdict,/^chegou/);
+  assert.equal(result.simulation.state().morto,false);
+});
+
+test('jumping or tumbling does not expose any death path on Fase 1',()=>{
+  const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
+  assert.equal(result.simulation.state().morto,false);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
+  assert.equal(result.totals.impulsos,2);
+});
 
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
@@ -42,7 +77,7 @@ test('independent attempts and interleaved worlds remain deterministic',()=>{
 });
 
 test('death is terminal and never turns into a win',()=>{
-  const r=run([action('correr')]);
+  const r=run([action('correr')],{level:FASES.find(f=>f.id==='piloto')});
   assert.equal(r.verdict,'morreu nos espinhos');
   const before=structuredClone(r.simulation.state());
   for(let i=0;i<60;i++) r.simulation.step();

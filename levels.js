@@ -2,6 +2,13 @@ export const GROUND = 500;
 export const START_X = 150;
 export const FASES = [
   {
+    id:'reta', version:1, nome:'Fase 1', tutorial:true,
+    example:'Corre 3 passos e corre até a chegada',
+    folga:6,
+    obstaculos: [],
+    zones: { chegada:{x0:730,x1:850,aberta:true} }
+  },
+  {
     id:'piloto', version:1, example:'Corre 8 passos, pula com força e corre até a chegada', nome: 'Piloto · 1 vão',
     folga: 6,
     obstaculos: [{tipo:'vao', x0:900, x1:1060, fundo:GROUND+150, espinhos:true}],
