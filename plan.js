@@ -167,7 +167,10 @@ function splitClauses(t){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
               const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
-              if(!previous || repeated) out.push(part);
+              const novoDestino=previous && RE_DURACAO.test(previous) &&
+                RE_VERBO.some(([re])=>command.match(re)?.index===0) &&
+                MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
+              if(!previous || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
             }
             return out;

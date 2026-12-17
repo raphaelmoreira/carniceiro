@@ -97,6 +97,22 @@ test('explicit durations and counts take priority over nonstop wording',()=>{
   }
 });
 
+test('a timed walk does not replace the destination of a later run',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  for(const number of ['um','1']){
+    const phrase=`Anda por ${number} segundo e corre até B`;
+    const fallback=tutorialTools.compileDeterministic(phrase).plano;
+    const viaModel=tutorialTools.reconciliarPlano(
+      [action('andar','normal','tempo',1),action('correr','normal','passos',3)],phrase,tutorialTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),
+        [['andar','tempo',1,null],['correr','alvo',null,'chegada']],phrase);
+      assert.match(run(plano).verdict,/^chegou/,phrase);
+    }
+  }
+});
+
 test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
   assert.equal(result.simulation.state().morto,false);
