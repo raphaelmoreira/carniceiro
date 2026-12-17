@@ -47,6 +47,22 @@ test('explicit finish names reach B in Fase 1 without local AI',()=>{
   }
 });
 
+test('explicit nonstop runs reach B in Fase 1 in fallback and reconciled model plans',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  for(const phrase of ['Corre sem parar','Corre continuamente','Continue correndo']){
+    const fallback=tutorialTools.compileDeterministic(phrase).plano;
+    const viaModel=tutorialTools.reconciliarPlano([action('correr','normal','passos',3)],phrase,tutorialTools.parse(phrase));
+    for(const plano of [fallback,viaModel]){
+      assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],phrase);
+      assert.match(run(plano).verdict,/^chegou/,phrase);
+    }
+  }
+  const {plano}=tutorialTools.compileDeterministic('Corre sem parar por 1 passo');
+  assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_quantidade]),[['passos',1]]);
+  assert.equal(run(plano).verdict,'plano acabou fora da chegada');
+});
+
 test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
   assert.equal(result.simulation.state().morto,false);

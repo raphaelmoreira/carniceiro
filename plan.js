@@ -31,7 +31,7 @@ export const VEL_ESPERADA = {correr:220, andar:85, rastejar:45, parar:1, agachar
 
 
 export const MAX_INPUT = 1000, MAX_ACTIONS = 12, MAX_QUANTITY = 60;
-export function createPlanTools(MANIFEST){
+export function createPlanTools(MANIFEST,{tutorial=false}={}){
 function schemaFor(manifest){
   // SEM tipos-união. `number|null` e `string|null` com null no enum forçam
   // backtracking na decodificação restrita e foi o que levou 206s no Nano.
@@ -139,6 +139,7 @@ const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
   '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
+const RE_CONTINUO = /\b(?:sem (?:parar|pausas?|interrupcao|interrupcoes)|continuamente|continu[ae] (?:correndo|andando|caminhando|rastejando))\b/;
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
   [/com forca|\bforte\b|\balto\b|\brapid|acelera|com vontade|\w+[ãa]o\b/, 'forte'],   // pulão, corridão
@@ -229,6 +230,7 @@ function parse(frase){
   });
 
   const plano = [], alvosExplicitos = [];
+  let continuo;
   for(const cl of splitClauses(limpo)){
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
@@ -293,6 +295,7 @@ function parse(frase){
       else if(k === iCond){
         const passo = acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo);
         if(alvoSeguro && passo.ate_tipo==='alvo') alvosExplicitos.push(plano.length);
+        if(tutorial && passo.ate_tipo==='sempre' && RE_CONTINUO.test(cl)) continuo=passo;
         plano.push(passo);
       }
       else if(a.v==='parar' || a.v==='agachar')
@@ -300,6 +303,11 @@ function parse(frase){
       else                     plano.push(acao(a.v,intensidade,equilibrio,'passos',
                                                 ate_tipo==='passos'?qtd:2));
     });
+  }
+  if(continuo && plano.at(-1)===continuo && MANIFEST.includes('chegada')){
+    continuo.ate_tipo='alvo';
+    continuo.ate_alvo='chegada';
+    alvosExplicitos.push(plano.length-1);
   }
   return {plano, descartes, alvosExplicitos};
 }

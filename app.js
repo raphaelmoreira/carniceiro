@@ -5,7 +5,7 @@ import {createClock} from './clock.js';
 const W=1800,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
-let planTools=createPlanTools(MANIFEST);
+let planTools=createPlanTools(MANIFEST,FASES[0]);
 let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
 let ultimoErroModelo=null,ultimaLatencia=null,ultimoContexto=null,ultimaVoz=null;
 const latencias=[];
@@ -464,7 +464,7 @@ function carregarFase(i){
     'Cena de One Prompt Man: evite os espinhos e chegue ao outro lado');
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
   invalidateCompilation();
-  planTools=createPlanTools(MANIFEST);
+  planTools=createPlanTools(MANIFEST,fase);
   ({acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
