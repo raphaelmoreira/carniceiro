@@ -102,6 +102,15 @@ test('fallback applies explicit repetitions and numbers before final validation'
   assert.throws(()=>t.compileDeterministic('pula 13 vezes'));
 });
 
+test('fallback counts misspelled tumbles without guessing unknown speech words',()=>{
+  for(const [phrase,verbs] of [
+    ['corra e de três canbalhotas.',['correr','cambalhota','cambalhota','cambalhota']],
+    ['Uja e de três canbalhópas.',['cambalhota','cambalhota','cambalhota']]
+  ]){
+    assert.deepEqual(t.compileDeterministic(phrase).plano.map(a=>a.verbo),verbs);
+  }
+});
+
 test('a stop duration cannot replace the preceding run destination',()=>{
   const p=t.compileDeterministic('corre até chegada, pare por 2 segundos').plano;
   assert.equal(p[0].ate_tipo,'alvo');

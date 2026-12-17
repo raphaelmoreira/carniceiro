@@ -130,8 +130,9 @@ const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/\s+/g,' ').trim();
 
+const CAMBALHOTA = 'ca[mn]balho[tp]as?';
 const PADROES_VERBO = [
-  [/\b(cambalhot|mortal|rolament|estrel|pirueta|giro)\w*/, 'cambalhota'],
+  [new RegExp('\\b(?:'+CAMBALHOTA+'\\b|(?:cambalhot|mortal|rolament|estrel|pirueta|giro)\\w*)'), 'cambalhota'],
   [/\b(pul|salt)\w*/, 'pular'],                    // pula, pulo, pulão, pulinho, salta, saltão
   [/\b(rastej|arrast|engatinh)\w*/, 'rastejar'],
   [/\b(agach|abaix|encolh)\w*/, 'agachar'],
@@ -140,8 +141,9 @@ const PADROES_VERBO = [
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
 const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
+const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|faca|faz) (?:(?:\\d+|'+Object.keys(NUMEXT).join('|')+') )?';
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
-  [new RegExp('(?<!'+PREFIXO_NEGADO+')(?:'+re.source+')'),verbo]);
+  [new RegExp('(?<!'+PREFIXO_NEGADO+(IMPULSIVOS.has(verbo) ? '|'+IMPULSO_NEGADO : '')+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
   '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
 const RE_CONTINUO = /\b(?:sem (?:parar|pausas?|interrupcao|interrupcoes)|continuamente|continu[ae] (?:correndo|andando|caminhando|rastejando))\b/;
@@ -405,9 +407,10 @@ const RE_PULAR = RE_VERBO.find(([,v])=>v==='pular')[0];
 const RE_ORDINAL_COMMAND_BREAK = new RegExp(';+|'+SEQUENCIA.source+'|'+RE_PULAR.source);
 const RE_SALTO_ORDINAL = RE_PASSO_ORDINAL.source +
   '(?=,?\\s+(?:(?:da|de) um[a]? )?' + RE_PULAR.source + ')';
+const UNIDADE_CAMBALHOTA = new RegExp('^(?:'+CAMBALHOTA+'|pirueta|mortal)');
 const RE_CONTAGEM = new RegExp(
   '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUMEXT).join('|') + ')\\s*' +
-  '(passos?|passadas?|bra[cç]adas?|segundos?|cambalhotas?|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
+  '(passos?|passadas?|bra[cç]adas?|segundos?|'+CAMBALHOTA+'\\b|piruetas?|mortais|mortal|pulos?|saltos?|vezes|vez)|' +
   RE_SALTO_ORDINAL,
   'gi');
 const RE_STEP_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source +
@@ -466,7 +469,7 @@ function contagensDaFrase(f){
     if(/^passo|^passada/.test(u))            tipo = 'passos';
     else if(/^brac/.test(u))                 tipo = 'bracadas';
     else if(/^segundo/.test(u))              tipo = 'tempo';
-    else if(/^cambalhota|^pirueta|^mortal/.test(u)) tipo = 'rep:cambalhota';
+    else if(UNIDADE_CAMBALHOTA.test(u))      tipo = 'rep:cambalhota';
     else if(/^pulo|^salto/.test(u))          tipo = 'rep:pular';
     else                                     tipo = 'rep:*';
     if(n > 0){
@@ -669,13 +672,36 @@ function reduzirAcoesExcedentes(plano, base, nums){
   return actions;
 }
 
+function alinharImpulsosContados(plano, source, nums){
+  const requested=gruposPorVerbo(source), emitted=gruposPorVerbo(plano);
+  const emittedVerbs=new Set(emitted.map(g=>g.verbo));
+  const temPulo=source.some(a=>a.verbo==='pular');
+  let cursor=0;
+  const repaired=[];
+  for(const {verbo,items} of requested){
+    const contado=IMPULSIVOS.has(verbo) && items.every(({action,index})=>
+      nums.some(c=>c.sourceIndex===index && c.tipo.startsWith('rep:') && combina(action,c)));
+    if(contado && verbo==='cambalhota' && !temPulo &&
+       emitted[cursor]?.verbo==='pular' && emitted[cursor+1]?.verbo===verbo) cursor++;
+    if(emitted[cursor]?.verbo===verbo){
+      repaired.push(...emitted[cursor++].items.map(({action})=>action));
+    }else if(contado && !emittedVerbs.has(verbo)){
+      repaired.push(...items.map(({action})=>action));
+    }else{
+      return plano;
+    }
+  }
+  return cursor===emitted.length ? repaired : plano;
+}
+
 function reconciliarPlano(plano, frase, base){
   const nums=contagensDaFrase(frase);
   const continuo=base.continuoAteChegada;
   if(continuo>=0 && !nums.some(c=>c.sourceIndex===continuo && combina(base.plano[continuo],c))){
     base={...base,alvosExplicitos:[...base.alvosExplicitos,continuo]};
   }
-  const actions=casarContagens(reduzirAcoesExcedentes(plano,base,nums),frase,true,nums);
+  const reduced=reduzirAcoesExcedentes(plano,base,nums);
+  const actions=casarContagens(alinharImpulsosContados(reduced,base.plano,nums),frase,true,nums);
   if(!base.alvosExplicitos.length) return actions;
   const slots=(list,verbo)=>list.flatMap((a,i)=>a.verbo===verbo ? [i] : []);
   const out=actions.slice();
