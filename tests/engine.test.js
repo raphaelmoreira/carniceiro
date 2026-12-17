@@ -39,6 +39,14 @@ test('Fase 1 can be finished by chaining two bare runs',()=>{
   assert.equal(result.simulation.state().morto,false);
 });
 
+test('explicit finish names reach B in Fase 1 without local AI',()=>{
+  for(const destination of ['B','o ponto B','a chegada','o fim','o final']){
+    const {plano}=tools.compileDeterministic('Corre até '+destination);
+    assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],destination);
+    assert.match(run(plano).verdict,/^chegou/,destination);
+  }
+});
+
 test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
   assert.equal(result.simulation.state().morto,false);
