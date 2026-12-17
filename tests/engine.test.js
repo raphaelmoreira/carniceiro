@@ -165,6 +165,19 @@ test('a targeted jump repeats after settling on the floor short of the finish',(
   assert.deepEqual(result.status,['ok','ok']);
 });
 
+test('a targeted impulse hands off when it crosses a non-finish zone in the air',()=>{
+  const level=FASES.find(f=>f.id==='piloto');
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula forte até a beirada, pare por um segundo');
+  const simulation=createSimulation(level,plano);
+  while(simulation.state().running && simulation.state().runner.i===0) simulation.step();
+  const {runner,ev}=simulation.state();
+  assert.equal(runner.i,1);
+  assert.equal(runner.status[0],'ok');
+  assert.ok(runner.xIni[1]>=level.zones.beirada.x0 && runner.xIni[1]<=level.zones.beirada.x1);
+  assert.equal(ev.pouso,false);
+});
+
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
     validateLevel(level);

@@ -477,8 +477,8 @@ class Runner{
       case 'bracadas': ok = ev.bracada  >= (a.ate_quantidade||1); break;
       case 'tempo':    ok = this.t      >= (a.ate_quantidade||1); break;
       case 'alvo':
-        ok = inZone(a.ate_alvo) && (!impulsivo || pousou ||
-          (a.ate_alvo==='chegada' && NOMES.some(n=>P[n].ground)));
+        ok = inZone(a.ate_alvo) && (!impulsivo || (ctrl.disparou &&
+          (a.ate_alvo!=='chegada' || pousou || NOMES.some(n=>P[n].ground))));
         if(!ok && pousou && this.impulseT >= DURACAO_MINIMA_IMPULSO && this.t <= this.limite){
           ctrl.disparou = fireImpulse(a);
           this.impulseT = this.airLock = 0;
