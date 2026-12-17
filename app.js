@@ -331,13 +331,33 @@ function draw(){
     g.stroke(); g.globalAlpha = 1;
   }
 
-  // rastro do quadril
+  // Dois traços de lápis à mão livre, presos ao percurso (não ao frame).
+  // A distância mantém o rabisco estável mesmo quando o boneco para.
   if(trace.length>1){
-    g.strokeStyle = col('--trace'); g.lineWidth = blueprint ? .9 : Math.max(.9, W/sceneWidth/S); g.globalAlpha = .55;
-    g.beginPath();
-    g.moveTo(trace[0][0]/S, trace[0][1]/S);
-    for(let i=1;i<trace.length;i++) g.lineTo(trace[i][0]/S, trace[i][1]/S);
-    g.stroke(); g.globalAlpha = 1;
+    const nib = blueprint ? 1 : Math.max(1, W/sceneWidth/S);
+    g.save();
+    g.strokeStyle = col('--trail');
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for(let pass=0;pass<2;pass++){
+      g.lineWidth = nib*(pass ? .65 : 1.25);
+      g.globalAlpha = pass ? .3 : .8;
+      g.beginPath();
+      g.moveTo(trace[0][0]/S, trace[0][1]/S);
+      let distance = 0;
+      for(let i=1;i<trace.length;i++){
+        const dx = (trace[i][0]-trace[i-1][0])/S;
+        const dy = (trace[i][1]-trace[i-1][1])/S;
+        const length = Math.hypot(dx,dy);
+        if(!length) continue;
+        distance += length;
+        const offset = Math.min(1,distance/8)*nib*(
+          .7*Math.sin(distance/3.7+pass*2.1) +
+          .35*Math.sin(distance/1.6+pass*4.3) + (pass ? .65 : 0));
+        g.lineTo(trace[i][0]/S-dy/length*offset, trace[i][1]/S+dx/length*offset);
+      }
+      g.stroke();
+    }
+    g.restore();
   }
 
   // boneco
