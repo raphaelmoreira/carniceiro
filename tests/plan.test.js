@@ -605,6 +605,21 @@ test('custom rhythm counts do not shift later explicit impulse slots',()=>{
   assert.equal(p.filter(a=>a.verbo==='pular').length,3);
 });
 
+test('only explicit repeat instructions set rhythm cycles, not purpose quantities',()=>{
+  for(const [suffix,cycles] of [
+    ['para nunca ficar parado por mais de 10 segundos',4],
+    ['para não ficar parado por mais de 10 segundos',4],
+    ['pra desviar de três obstáculos',4],
+    ['para repetir 2 vezes',2],
+    ['pra repetir duas vezes',2]
+  ]){
+    const phrase='Corra e espere a cada 2 segundos '+suffix;
+    const {plano}=t.compileDeterministic(phrase);
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade]),
+      Array.from({length:cycles},()=>[['correr','tempo',2],['parar','tempo',2]]).flat(),phrase);
+  }
+});
+
 test('surplus model lines cannot hide a later explicitly different intensity',()=>{
   const phrase='Pule leve 2 vezes, pule forte';
   const via=t.parsePlano('pular fraco\npular fraco\npular fraco\npular forte').map(t.daIA);

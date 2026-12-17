@@ -161,11 +161,12 @@ const RE_EQ = [
 ];
 const SEQUENCIA = /(?<!\d)\.|\.(?!\d)|\bdepois\b|\bentao\b|\bem seguida\b|\bai\b(?= )|\be entao\b/;
 const RE_CLAUSE_BREAK = new RegExp('[,;]+|'+SEQUENCIA.source);
-// cláusulas de propósito — descartadas, mas doam contagens explícitas
+// cláusulas de propósito — descartadas
 // "para" só é preposição de propósito quando seguido de verbo no infinitivo ou
 // de artigo. "aí para" é o VERBO parar — engolir isso apaga uma instrução inteira.
 const INICIO_PROPOSITO = /\bpra\b|\bpara (?:que\b|n[ãa]o\b|nunca\b|\w+r\b)|\bporque\b|\bpois\b|\bja que\b|\bde modo a\b|\ba?fim de\b/;
 const RE_PROPOSITO = new RegExp('(?:'+INICIO_PROPOSITO.source+')(?:(?!(?:\\be )?(?:'+RE_CLAUSE_BREAK.source+')).)*','g');
+const RE_REPETICOES_RITMO = new RegExp('^(?:para|pra) repetir (\\d+|'+Object.keys(NUMEXT).join('|')+') (?:vezes|vez)\\b');
 const RE_COORDENACAO = /\be\s+/;
 const RE_NEGATION_CLAUSE_BREAK = new RegExp(RE_CLAUSE_BREAK.source+'|'+RE_COORDENACAO.source);
 const iniciaComMovimentoNegado = trecho => RE_NEGACAO_ISOLADA.test(trecho) && trecho.search(RE_VERBO_NEGADO)===0;
@@ -248,13 +249,10 @@ function parse(frase){
   const descartes = [];
   const contagens = [];
 
-  // extrai e remove propósitos, guardando as contagens explícitas de dentro
   const limpo = raw.replace(RE_PROPOSITO, m => {
     descartes.push(m.trim());
-    const n = m.match(/\b(\d+)\b/);
-    if(n) contagens.push(+n[1]);
-    const p = m.match(new RegExp('\\b('+Object.keys(NUMPAL).join('|')+')\\b'));
-    if(p) contagens.push(NUMPAL[p[1]]);
+    const repeticoes=m.match(RE_REPETICOES_RITMO)?.[1];
+    if(repeticoes) contagens.push(NUMEXT[repeticoes] ?? +repeticoes);
     return ' ';
   });
 
