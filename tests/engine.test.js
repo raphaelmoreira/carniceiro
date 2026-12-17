@@ -40,7 +40,8 @@ test('Fase 1 can be finished by chaining two bare runs',()=>{
 });
 
 test('explicit finish names reach B in Fase 1 without local AI',()=>{
-  for(const destination of ['B','o ponto B','a chegada','o fim','o final']){
+  for(const destination of ['B','o ponto B','a chegada','o fim','o final',
+    'o fim da fase','o fim do percurso','o fim do caminho']){
     const {plano}=tools.compileDeterministic('Corre até '+destination);
     assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],destination);
     assert.match(run(plano).verdict,/^chegou/,destination);

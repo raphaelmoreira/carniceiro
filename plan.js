@@ -212,12 +212,15 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
           ate_tipo, ate_quantidade, ate_alvo, corrigida, repetir};
 }
 
-function alvoExplicitoEm(texto, alvo){
+function expressaoAlvo(alvo, flags){
   const prefixo = '\\bate (?:[ao]s? )?';
-  const fimQualificado = '(?:fim|final) d[ao]s? ';
-  const nome = alvo==='chegada' ? '(?:chegada|(?:ponto )?b|(?:fim|final)(?! d[ao]s?\\b))' : alvo;
-  return new RegExp(prefixo+'(?:'+nome+'|'+fimQualificado+alvo+')\\b').test(texto);
+  const fim = '(?:fim|final)';
+  const qualificador = ' d[ao]s?';
+  const fimDaFase = fim+'(?:'+qualificador+' (?:fase|percurso|caminho)|(?!'+qualificador+'\\b))';
+  const nome = alvo==='chegada' ? '(?:chegada|(?:ponto )?b|'+fimDaFase+')' : alvo;
+  return new RegExp(prefixo+'(?:'+nome+'|'+fim+qualificador+' '+alvo+')\\b', flags);
 }
+const alvoExplicitoEm = (texto, alvo) => expressaoAlvo(alvo).test(texto);
 
 function parse(frase){
   const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
@@ -237,9 +240,10 @@ function parse(frase){
   const plano = [], alvosExplicitos = [];
   let continuo;
   for(const cl of splitClauses(limpo)){
+    const movimentos = MANIFEST.includes('chegada') ? cl.replace(expressaoAlvo('chegada','g'),' ') : cl;
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
-    for(const [re,v] of RE_INT) if(re.test(cl)){ intensidade=v; break; }
+    for(const [re,v] of RE_INT) if(re.test(movimentos)){ intensidade=v; break; }
     for(const [re,v] of RE_EQ)  if(re.test(cl)){ equilibrio=v;  break; }
 
     // ritmo: "a cada N segundos" com dois verbos → desenrola
@@ -247,7 +251,7 @@ function parse(frase){
     if(ritmo){
       const per = +ritmo[1];
       const vs = [];
-      for(const [re,v] of RE_VERBO) if(re.test(cl) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
+      for(const [re,v] of RE_VERBO) if(re.test(movimentos) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
       const par = vs.length>=2 ? vs.slice(0,2).reverse() : [vs[0]||'andar','parar'];
       const vezes = contagens.length ? contagens.shift() : 4;
       if(vezes > 6) throw Error("Ritmo excede 12 ações");
@@ -259,7 +263,7 @@ function parse(frase){
     // verbos presentes na cláusula, em ordem de aparição
     const achados = [];
     for(const [re,v] of RE_VERBO){
-      const m = cl.match(re);
+      const m = movimentos.match(re);
       if(m) achados.push({v, i:m.index});
     }
     if(!achados.length) continue;
@@ -292,7 +296,7 @@ function parse(frase){
                       : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
                       : !IMPULSIVOS.has(v);
     const alvoSeguro = alvoExplicito && RE_VERBO.filter(([,v])=>compat(v))
-      .flatMap(([re])=>Array.from(cl.matchAll(new RegExp(re.source,'g')))).length===1;
+      .flatMap(([re])=>Array.from(movimentos.matchAll(new RegExp(re.source,'g')))).length===1;
     let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
     achados.forEach((a, k) => {
