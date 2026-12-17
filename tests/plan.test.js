@@ -151,6 +151,19 @@ test('counts on negated actions do not overwrite the preceding action',()=>{
   assert.deepEqual(t.normalizePlan(t.casarContagens(via,phrase)).map(fields),[['andar','tempo',2]]);
 });
 
+test('a negated tumble count does not replace the earlier tumble destination',()=>{
+  for(const phrase of [
+    'dê cambalhotas até a chegada, não dê três canbalhotas',
+    'dê cambalhotas até a chegada e não dê três canbalhotas'
+  ]){
+    const base=t.parse(phrase);
+    const model=t.parsePlano('cambalhota chegada').map(t.daIA);
+    for(const plan of [t.compileDeterministic(phrase).plano,t.normalizePlan(t.reconciliarPlano(model,phrase,base))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo]),[['cambalhota','alvo','chegada']],phrase);
+    }
+  }
+});
+
 test('sem parar does not suppress an explicit repetition count',()=>{
   const phrase='Pule sem parar 3 vezes';
   const via=t.parsePlano('pular').map(t.daIA);

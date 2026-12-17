@@ -145,7 +145,8 @@ const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|faca|faz) (?:(?:\\d+|'+Object.ke
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+(IMPULSIVOS.has(verbo) ? '|'+IMPULSO_NEGADO : '')+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
-  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')','g');
+  '(?:'+PADROES_VERBO.map(([re])=>re.source).join('|')+')|'+IMPULSO_NEGADO+
+  '(?:'+PADROES_VERBO.filter(([,verbo])=>IMPULSIVOS.has(verbo)).map(([re])=>re.source).join('|')+')','g');
 const RE_CONTINUO = /\b(?:sem (?:parar|pausas?|interrupcao|interrupcoes)|continuamente|continu[ae] (?:correndo|andando|caminhando|rastejando))\b/;
 const RE_INT = [
   [/muito rapid|igual (um )?doid|com tudo|\btudo\b|maxim|desesperad|o mais rapido|voado/, 'maximo'],
@@ -460,7 +461,7 @@ function contagensDaFrase(f){
   for(const m of text.matchAll(RE_CONTAGEM)){
     const prefix=text.slice(0,m.index);
     const clausePrefix=prefix.split(RE_STEP_CLAUSE_BREAK).at(-1);
-    const negado=[...clausePrefix.matchAll(RE_VERBO_NEGADO)].at(-1);
+    const negado=[...(clausePrefix+m[0]).matchAll(RE_VERBO_NEGADO)].findLast(match=>match.index<clausePrefix.length);
     if(negado && negado.index>(findCountVerb(clausePrefix)?.index ?? -1)) continue;
     const ordinal = m[3];
     const n = ordinal ? ORDINAIS[ordinal] : /^\d/.test(m[1]) ? Number(m[1].replace(',','.')) : NUMEXT[m[1]];
