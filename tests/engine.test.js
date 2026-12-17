@@ -113,6 +113,23 @@ test('a timed walk does not replace the destination of a later run',()=>{
   }
 });
 
+test('the course-end alias cannot steal a detached duration from the run',()=>{
+  const level=FASES[0];
+  const tutorialTools=createPlanTools(Object.keys(level.zones),level);
+  const phrase='Corre até o fim do caminho, só por um segundo';
+  const base=tutorialTools.parse(phrase);
+  const fallback=tutorialTools.compileDeterministic(phrase).plano;
+  const models=['correr 1s','correr chegada'].map(response=>
+    tutorialTools.reconciliarPlano(tutorialTools.parsePlano(response).map(tutorialTools.daIA),phrase,base));
+  for(const plano of [fallback,...models]){
+    assert.deepEqual(plano.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),
+      [['correr','tempo',1,null]]);
+    const result=run(plano);
+    assert.equal(result.t,1);
+    assert.equal(result.verdict,'plano acabou fora da chegada');
+  }
+});
+
 test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   const result=run([action('pular','maximo'),action('cambalhota','maximo'),action('parar')]);
   assert.equal(result.simulation.state().morto,false);

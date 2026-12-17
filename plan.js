@@ -224,6 +224,8 @@ function expressaoAlvo(alvo, flags){
   return new RegExp(prefixo+'(?:'+nome+'|'+fim+qualificador+' '+alvo+')\\b', flags);
 }
 const alvoExplicitoEm = (texto, alvo) => expressaoAlvo(alvo).test(texto);
+const ocultarChegada = texto => MANIFEST.includes('chegada')
+  ? texto.replace(expressaoAlvo('chegada','g'),match=>' '.repeat(match.length)) : texto;
 
 function parse(frase){
   const raw = norm(frase).replace(/(\d),(\d)/g,'$1.$2');
@@ -243,7 +245,7 @@ function parse(frase){
   const plano = [], alvosExplicitos = [];
   let continuo;
   for(const cl of splitClauses(limpo)){
-    const movimentos = MANIFEST.includes('chegada') ? cl.replace(expressaoAlvo('chegada','g'),' ') : cl;
+    const movimentos = ocultarChegada(cl);
     // intensidade / equilíbrio da cláusula
     let intensidade='normal', equilibrio='normal';
     for(const [re,v] of RE_INT) if(re.test(movimentos)){ intensidade=v; break; }
@@ -406,9 +408,10 @@ const RE_COUNT_ONLY_PREFIX = /^(?:(?:so|somente|apenas|por|durante|exatamente)\b
 const isStepVerb = verbo => verbo==='correr' || verbo==='andar';
 
 function findCountVerb(text, last=true){
+  const movimentos=ocultarChegada(text);
   let result=null;
   for(const [re,verbo] of RE_VERBO)
-    for(const match of text.matchAll(new RegExp(re.source,'g')))
+    for(const match of movimentos.matchAll(new RegExp(re.source,'g')))
       if(!result || (last ? match.index>result.index : match.index<result.index))
         result={verbo,index:match.index,end:match.index+match[0].length};
   return result;
@@ -658,6 +661,7 @@ function reconciliarPlano(plano, frase, base){
   const out=actions.slice();
   for(const i of base.alvosExplicitos){
     const {verbo,ate_alvo}=base.plano[i];
+    if(nums.some(c=>c.tipo==='tempo' && c.sourceIndex===i && c.verbo===verbo)) continue;
     const source=slots(base.plano,verbo), emitted=slots(actions,verbo);
     if(source.length!==emitted.length) continue;
     const index=emitted[source.indexOf(i)], action=actions[index];
