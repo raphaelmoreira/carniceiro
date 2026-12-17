@@ -28,6 +28,37 @@ test('one final contract for compact, JSON and fallback; transport sentinels bec
   assert.deepEqual(t.normalizePlan(normalized),normalized);
 });
 
+test('target-bound impulses stay one action even when the model omits the target',()=>{
+  const tutorial=createPlanTools(['chegada'],{tutorial:true});
+  for(const [phrase,verb,target] of [
+    ['vai dando cambalhotas sem parar até a chegada','cambalhota','chegada'],
+    ['Dá cambalhotas sem parar','cambalhota','chegada'],
+    ['Pula até o ponto B','pular','chegada'],
+    ['Dá cambalhotas até a beirada','cambalhota','beirada']
+  ]){
+    const tools=target==='chegada' ? tutorial : t;
+    const base=tools.parse(phrase);
+    for(const model of [
+      verb+' maximo',
+      (verb+' maximo\n').repeat(3),
+      (verb+' maximo '+target+'\n').repeat(7),
+      JSON.stringify([{verbo:verb,intensidade:'maximo',equilibrio:'descuidado',
+        ate_tipo:'alvo',ate_quantidade:0,ate_alvo:target}])
+    ]){
+      const modelPlan=tools.parsePlano(model).map(tools.daIA);
+      const normalized=tools.normalizePlan(tools.reconciliarPlano(modelPlan,phrase,base));
+      assert.deepEqual(normalized.map(a=>[a.verbo,a.ate_tipo,a.ate_alvo,a.repetir]),
+        [[verb,'alvo',target,1]],phrase);
+      assert.equal(normalized[0].intensidade,'maximo');
+    }
+    assert.equal(tools.compileDeterministic(phrase).plano[0].ate_alvo,target);
+  }
+  assert.deepEqual(tutorial.compileDeterministic('Dá 3 cambalhotas sem parar').plano.map(a=>a.ate_tipo),
+    ['imediato','imediato','imediato']);
+  assert.deepEqual(t.compileDeterministic('Corre até a beirada e pula').plano.map(a=>[a.verbo,a.ate_alvo]),
+    [['correr','beirada'],['pular',null]]);
+});
+
 test('the final boundary rejects oversized input, counts, expanded plans and rhythms',()=>{
   assert.throws(()=>t.compileDeterministic('a'.repeat(1001)));
   assert.throws(()=>t.normalizePlan(Array.from({length:13},()=>t.acao('correr'))));
@@ -36,6 +67,21 @@ test('the final boundary rejects oversized input, counts, expanded plans and rhy
   assert.throws(()=>t.normalizePlan([{...t.acao('correr'),ate_tipo:'passos',ate_quantidade:1.5}]));
   assert.throws(()=>t.compileDeterministic('corre 999999 passos'));
   assert.throws(()=>t.casarContagens([t.acao('pular')],'pula 999 vezes'));
+});
+
+test('a counted movement and a following targeted impulse keep separate conditions',()=>{
+  for(const [phrase,response,expected] of [
+    ['Corre 1 passo e dá cambalhotas até B','correr 1p\ncambalhota',
+      [['correr','passos',1,null],['cambalhota','alvo',null,'chegada']]],
+    ['Rasteje duas braçadas e pule até a beirada','rastejar 2b\npular',
+      [['rastejar','bracadas',2,null],['pular','alvo',null,'beirada']]]
+  ]){
+    const model=t.parsePlano(response).map(t.daIA);
+    for(const plan of [t.compileDeterministic(phrase).plano,
+      t.normalizePlan(t.reconciliarPlano(model,phrase,t.parse(phrase)))]){
+      assert.deepEqual(plan.map(a=>[a.verbo,a.ate_tipo,a.ate_quantidade,a.ate_alvo]),expected);
+    }
+  }
 });
 
 test('semantic corrections are explicit and targets are scoped to the level',()=>{

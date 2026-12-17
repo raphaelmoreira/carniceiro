@@ -59,10 +59,11 @@ Todos os campos sempre presentes, `null` quando não se aplica. Campo ausente é
 | `rastejar` | contínuo | obrigatório |
 | `agachar` | contínuo | obrigatório |
 | `parar` | contínuo | obrigatório |
-| `pular` | impulsivo | `imediato` |
-| `cambalhota` | impulsivo | `imediato` |
+| `pular` | impulsivo | `imediato` ou `alvo` |
+| `cambalhota` | impulsivo | `imediato` ou `alvo` |
 
-Impulsivo termina sozinho no pouso. `ate_tipo` vem como `imediato` e o executor ignora.
+Com `imediato`, o impulsivo termina no primeiro pouso. Com `alvo`, o executor
+repete o impulso a cada pouso até chegar à zona nomeada ou esgotar o prazo.
 
 ### 3.2 `intensidade`
 
@@ -130,7 +131,7 @@ Sem esses eventos as condições da seção 3.5 não existem:
 
 - `passo` — a perna **completando o balanço e plantando no ciclo da marcha**, com o tronco dentro de ±1,0 rad e algum pé no chão. Não é contato de pé: contato depende de atrito e ruído, então um boneco caído quicando alimenta o contador, e um pé que raspa sem descolar não alimenta. Nos dois casos o número diverge do que está na tela. O jogador conta pernas, então o motor conta pernas.
 - `bracada` — ciclo completo de rastejo
-- `pouso` — encerra ação impulsiva
+- `pouso` — conclui um impulso
 - `queda` — tronco tocou o solo (alimenta timeout e feedback)
 - `alvo_alcancado(nome)` — trigger zone nomeada
 - tempo decorrido por ação

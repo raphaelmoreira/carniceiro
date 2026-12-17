@@ -243,9 +243,10 @@ function fireImpulse(a){
     for(const n of NOMES){ cx+=P[n].x; cy+=P[n].y; }
     cx/=NOMES.length; cy/=NOMES.length;
     const w = m*0.019;                          // ~1 volta a cada 0,5s, não 5,6 voltas/s
+    const avanco = a.ate_tipo==='alvo' ? m*0.28 : 0;
     for(const n of NOMES){
       const rx = P[n].x-cx, ry = P[n].y-cy;
-      P[n].px -= (-ry)*w;
+      P[n].px -= avanco - ry*w;
       P[n].py = P[n].y + m*0.30 - (rx)*w;   // mesma correção: define, não soma
     }
     totals.impulsos++; return true;
@@ -405,10 +406,11 @@ class Runner{
   next(){
     if(this.i >= 0) this.i++;
     else this.i = 0;
-    this.t = 0; ev.passo = 0; ev.bracada = 0; this.airLock = 0;
+    this.t = 0; this.impulseT = 0; ev.passo = 0; ev.bracada = 0; this.airLock = 0;
     if(this.i >= this.plano.length){ this.done = true; return; }
     this.xIni[this.i]=P.pelvis.x;
     this.preencherVago();
+    if(IMPULSIVOS.has(this.plano[this.i].verbo)) this.limite = this.prazo();
     setAction(this.plano[this.i]);
   }
   // Um prazo fixo não serve para pular (menos de 1s) e para atravessar a fase
@@ -453,28 +455,42 @@ class Runner{
     if(this.done) return;
     const a = this.plano[this.i];
     this.t += dt;
-    if(!ev.pouso) this.airLock += dt;
+    const impulsivo = IMPULSIVOS.has(a.verbo);
+    let pousou = false;
+    if(impulsivo){
+      if(ctrl.disparou){
+        this.impulseT += dt;
+        const noChao = ev.pouso || (a.ate_tipo==='alvo' &&
+          [...PES,'pelvis','neck'].some(n=>P[n].y===GROUND && !vaoEm(P[n].x)));
+        if(!noChao) this.airLock += dt;
+        pousou = this.airLock > .18 && noChao;
+      }else{
+        ctrl.disparou = fireImpulse(a);
+      }
+    }
 
     let ok = false;
     switch(a.ate_tipo){
       case 'passos':   ok = ev.passo    >= (a.ate_quantidade||1); break;
       case 'bracadas': ok = ev.bracada  >= (a.ate_quantidade||1); break;
       case 'tempo':    ok = this.t      >= (a.ate_quantidade||1); break;
-      case 'alvo':     ok = inZone(a.ate_alvo); break;
-      case 'imediato':
-        // se o impulso não saiu (estava quicando), tenta de novo em vez de
-        // fechar a ação em silêncio — era assim que o 2o pulo era engolido
-        if(!ctrl.disparou) ctrl.disparou = fireImpulse(a);
-        ok = ctrl.disparou && this.airLock > .18 && ev.pouso;
+      case 'alvo':
+        ok = inZone(a.ate_alvo) && (!impulsivo || (this.impulseT > 0 &&
+          (a.ate_alvo!=='chegada' || pousou || NOMES.some(n=>P[n].ground))));
+        if(!ok && pousou && this.impulseT >= DURACAO_MINIMA_IMPULSO && this.t <= this.limite){
+          ctrl.disparou = fireImpulse(a);
+          this.impulseT = this.airLock = 0;
+        }
         break;
+      case 'imediato': ok = pousou; break;
       case 'sempre':   ok = false; break;
     }
     // Se a última ação manteve 'sempre', vale até o fim da fase.
     const podeEstourar = a.ate_tipo !== 'sempre' || this.i < this.plano.length-1;
     // piso de duração vale para TODAS as ações, não só as impulsivas
-    const piso = IMPULSIVOS.has(a.verbo) ? DURACAO_MINIMA_IMPULSO : DURACAO_MINIMA;
+    const piso = impulsivo ? DURACAO_MINIMA_IMPULSO : DURACAO_MINIMA;
     if(ok && this.t >= piso) this.finish('ok');
-    else if(podeEstourar && this.t > this.prazo()) this.finish('timeout');
+    else if(podeEstourar && this.t > (impulsivo ? this.limite : this.prazo())) this.finish('timeout');
   }
 }
 

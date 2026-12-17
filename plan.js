@@ -70,7 +70,8 @@ verbo: correr andar parar agachar rastejar pular cambalhota
 intensidade: omita se for normal. Senão: fraco, forte, maximo
 condição: Np (N passos) | Nb (N braçadas) | Ns (N segundos) | ALVOS | vazio
           Use o nome do alvo exatamente como está acima, sem mais nada.
-pular e cambalhota nunca levam condição.
+pular e cambalhota: deixe vazio para um impulso. Para repetir até um ALVO,
+escreva UMA linha com esse ALVO, sem listar cada impulso.
 
 Traduza, não resolva. Ignore justificativas ("pra não cair no espinho").
 NUNCA invente nada. Sem número dito, a ação não leva contagem. Sem intensidade
@@ -123,6 +124,7 @@ const NUMPAL = {uma:1,um:1,duas:2,dois:2,tres:3,'três':3,quatro:4,cinco:5,seis:
 const NUMEXT = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,
                 oito:8,nove:9,dez:10};
 const RE_DURACAO = new RegExp('\\b(?:em|por|durante) (\\d+(?:\\.\\d+)?|'+Object.keys(NUMEXT).join('|')+') segundos?\\b');
+const RE_CICLOS = new RegExp('\\b(?:\\d+|'+Object.keys(NUMPAL).join('|')+') (?:passadas?|passos?|bracadas?)\\b');
 
 const norm = s => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -167,8 +169,9 @@ function splitClauses(t){
               const previous=out.at(-1);
               const command=part.replace(/^(?:da|de|faca|faz)\s+(?:(?:\d+|uma?|duas?|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?/,'');
               const repeated=previous && RE_VERBO.some(([re])=>re.test(previous) && command.match(re)?.index===0);
-              const novoDestino=previous && RE_DURACAO.test(previous) &&
-                RE_VERBO.some(([re])=>command.match(re)?.index===0) &&
+              const verbo=RE_VERBO.find(([re])=>command.match(re)?.index===0)?.[1];
+              const novoDestino=previous && verbo && (RE_DURACAO.test(previous) ||
+                (IMPULSIVOS.has(verbo) && RE_CICLOS.test(previous))) &&
                 MANIFEST.some(alvo=>alvoExplicitoEm(part,alvo));
               if(!previous || repeated || novoDestino) out.push(part);
               else out[out.length-1]=previous+' e '+part;
@@ -189,8 +192,11 @@ function acao(verbo, intensidade='normal', equilibrio='normal', ate_tipo='sempre
   let repetir = 1;
   if(IMPULSIVOS.has(verbo)){
     // "pula 2 vezes" é contagem de REPETIÇÃO, não condição de término
-    if(ate_quantidade > 1) repetir = Math.min(60, Math.round(ate_quantidade));
-    ate_tipo='imediato'; ate_quantidade=null; ate_alvo=null;
+    if(ate_tipo!=='alvo' || !ate_alvo){
+      if(ate_quantidade > 1) repetir = Math.min(60, Math.round(ate_quantidade));
+      ate_tipo='imediato'; ate_alvo=null;
+    }
+    ate_quantidade=null;
   }
   // parado ele nunca dá passo nem braçada: essas condições nunca fechariam
   // condição de contagem ou tempo sem quantidade não significa nada e fecharia
@@ -274,8 +280,8 @@ function parse(frase){
     if(!achados.length) continue;
     achados.sort((a,b)=>a.i-b.i);
 
-    // condição de término da cláusula (aplica ao último verbo contínuo)
-    let ate_tipo='sempre', qtd=null, alvo=null, alvoExplicito;
+    // condição de término da cláusula
+    let ate_tipo='sempre', qtd=null, alvo=null, alvoExplicito, alvoIndex;
     let m;
     if((m = cl.match(RE_PASSO_ORDINAL))){ ate_tipo='passos'; qtd=ORDINAIS[m[1]]; }
     else if((m = cl.match(/(\d+) (?:passadas?|passos?)\b/)))       { ate_tipo='passos'; qtd=+m[1]; }
@@ -286,30 +292,32 @@ function parse(frase){
     else {
       const destinos = MANIFEST.filter(n => alvoExplicitoEm(cl,n));
       alvoExplicito = destinos.length===1 ? destinos[0] : undefined;
+      if(alvoExplicito) alvoIndex=cl.search(expressaoAlvo(alvoExplicito));
       alvo = alvoExplicito || MANIFEST.find(n => new RegExp('\\b'+n+'\\b').test(cl)) || null;
       if(alvo) ate_tipo='alvo';
     }
 
-    // A condição da oração vai no ÚLTIMO verbo NÃO impulsivo. Antes ela ia no
-    // último verbo qualquer: se a frase terminava em "pula", a condição sumia e
-    // o verbo anterior caía num fallback de passos — e `parar` com `passos:N`
-    // é deadlock garantido, porque parado ele nunca dá passo.
     // A condição vai para o verbo COMPATÍVEL com ela: `bracadas` só fecha
     // rastejando, `passos` só correndo ou andando. No verbo errado, deadlock.
-    const compat = v => ate_tipo==='bracadas' ? v==='rastejar'
+    const compat = (v, i) => ate_tipo==='bracadas' ? v==='rastejar'
                       : ate_tipo==='passos'   ? (v==='correr'||v==='andar')
-                      : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar')
+                      : ate_tipo==='alvo'     ? (v==='correr'||v==='andar'||v==='rastejar'||
+                                                 (i<alvoIndex && IMPULSIVOS.has(v)))
                       : !IMPULSIVOS.has(v);
-    const alvoSeguro = alvoExplicito && RE_VERBO.filter(([,v])=>compat(v))
-      .flatMap(([re])=>Array.from(movimentos.matchAll(new RegExp(re.source,'g')))).length===1;
-    let iCond = achados.map(a=>a.v).reduce((acc,v,i)=> compat(v) ? i : acc, -1);
+    let iCond = achados.reduce((acc,a,i)=> compat(a.v,a.i) ? i : acc, -1);
+    const alvoSeguro = alvoExplicito && RE_VERBO.filter(([,v])=>IMPULSIVOS.has(v)===IMPULSIVOS.has(achados[iCond]?.v))
+      .flatMap(([re,v])=>[...movimentos.matchAll(new RegExp(re.source,'g'))].filter(m=>compat(v,m.index))).length===1;
     if(iCond < 0) iCond = achados.map(a=>a.v).reduce((acc,v,i)=> IMPULSIVOS.has(v) ? acc : i, -1);
     achados.forEach((a, k) => {
-      if(IMPULSIVOS.has(a.v))  plano.push(acao(a.v,intensidade,equilibrio));
-      else if(k === iCond){
+      if(k === iCond){
         const passo = acao(a.v,intensidade,equilibrio,ate_tipo,qtd,alvo);
         if(alvoSeguro && passo.ate_tipo==='alvo') alvosExplicitos.push(plano.length);
         if(tutorial && passo.ate_tipo==='sempre' && RE_CONTINUO.test(cl)) continuo=passo;
+        plano.push(passo);
+      }
+      else if(IMPULSIVOS.has(a.v)){
+        const passo=acao(a.v,intensidade,equilibrio);
+        if(tutorial && RE_CONTINUO.test(cl) && ate_tipo==='sempre') continuo=passo;
         plano.push(passo);
       }
       else if(a.v==='parar' || a.v==='agachar')
@@ -514,6 +522,7 @@ function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDa
   const applyCount=(a,c)=>{
     if(collapseRepetitions && a.ate_tipo==='passos' && !c.ordinal) return a;
     if(c.tipo.startsWith('rep:')){
+      a.ate_tipo='imediato'; a.ate_alvo=null;
       a.repetir=c.n;
       return a;
     }
@@ -582,7 +591,10 @@ function casarContagens(plano, frase, collapseRepetitions=true, nums=contagensDa
           template=emitted.items[matching].action;
         }
         const a={...template,repetir:count?.n || 1};
-        if(count) a.corrigida='repetições explícitas: '+count.n;
+        if(count){
+          applyCount(a,count);
+          a.corrigida='repetições explícitas: '+count.n;
+        }
         out.push(a);
       });
     }else{
@@ -615,7 +627,15 @@ function reduzirAcoesExcedentes(plano, base, nums){
   const candidates=emitted.map(({items},i)=>{
     const actions=items.map(item=>item.action);
     const slots=requested[i].items, first=actions[0];
-    if(actions.length<=slots.length || first.ate_tipo!=='sempre' ||
+    const impulsivo=IMPULSIVOS.has(first.verbo);
+    const semCondicao=impulsivo ? 'imediato' : 'sempre';
+    if(impulsivo && slots.length===1 && actions.length>1 && targetSlots.has(slots[0].index)){
+      const alvo=slots[0].action.ate_alvo;
+      if(actions.every(a=>a.intensidade===first.intensidade && a.equilibrio===first.equilibrio &&
+        a.repetir===1 && (a.ate_tipo==='imediato' || (a.ate_tipo==='alvo' && a.ate_alvo===alvo))))
+        return [first];
+    }
+    if(actions.length<=slots.length || first.ate_tipo!==semCondicao ||
        first.ate_quantidade!=null || first.ate_alvo!=null || first.repetir!==1 ||
        !slots.every(({index})=>countSlots.has(index) || targetSlots.has(index))) return null;
     const fields=Object.entries(first);
@@ -661,12 +681,15 @@ function reconciliarPlano(plano, frase, base){
   const out=actions.slice();
   for(const i of base.alvosExplicitos){
     const {verbo,ate_alvo}=base.plano[i];
-    if(nums.some(c=>c.tipo==='tempo' && c.sourceIndex===i && c.verbo===verbo)) continue;
+    if(nums.some(c=>c.sourceIndex===i && (
+      (c.tipo==='tempo' && c.verbo===verbo) ||
+      (c.tipo.startsWith('rep:') && combina(base.plano[i],c))))) continue;
     const source=slots(base.plano,verbo), emitted=slots(actions,verbo);
     if(source.length!==emitted.length) continue;
     const index=emitted[source.indexOf(i)], action=actions[index];
     if(action.ate_tipo==='alvo' && action.ate_alvo===ate_alvo) continue;
-    out[index]={...action,ate_tipo:'alvo',ate_alvo,ate_quantidade:null,corrigida:'alvo explícito: '+ate_alvo};
+    out[index]={...action,ate_tipo:'alvo',ate_alvo,ate_quantidade:null,
+      repetir:IMPULSIVOS.has(verbo) ? 1 : action.repetir,corrigida:'alvo explícito: '+ate_alvo};
   }
   return out;
 }
@@ -694,8 +717,9 @@ function normalizePlan(input){
       raw.ate_quantidade,raw.ate_alvo === 'nenhum' ? null : raw.ate_alvo);
     a.corrigida = a.corrigida || raw.corrigida || null;
     if(raw.preenchido) a.preenchido=raw.preenchido;
-    a.repetir = raw.repetir ?? a.repetir;
-    if(!Number.isInteger(a.repetir) || a.repetir < 1) throw Error('Repetição inválida');
+    const repetir = raw.repetir ?? a.repetir;
+    if(!Number.isInteger(repetir) || repetir < 1) throw Error('Repetição inválida');
+    a.repetir = IMPULSIVOS.has(a.verbo) && a.ate_tipo==='alvo' ? 1 : repetir;
     if(['passos','bracadas'].includes(a.ate_tipo) && !Number.isInteger(a.ate_quantidade))
       throw Error('Ciclos exigem contagens inteiras');
     if(!IMPULSIVOS.has(a.verbo) && a.ate_tipo==='imediato'){

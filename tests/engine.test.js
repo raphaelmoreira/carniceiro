@@ -137,6 +137,63 @@ test('jumping or tumbling does not expose any death path on Fase 1',()=>{
   assert.equal(result.totals.impulsos,2);
 });
 
+test('targeted tumbles keep moving and reach B without adding actions to the plan',()=>{
+  for(const intensidade of ['fraco','normal','forte','maximo']){
+    const a=tools.acao('cambalhota',intensidade,'normal','alvo',null,'chegada');
+    const result=run([a]);
+    assert.match(result.verdict,/^chegou/,intensidade);
+    assert.ok(result.totals.impulsos>1,intensidade);
+    assert.deepEqual(result.simulation.acceptedPlan,[a]);
+  }
+});
+
+test('an impulse through an intermediate target hands off to the next action',()=>{
+  const level={...flat,zones:{...flat.zones,marca:{x0:300,x1:700}}};
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula até a marca, pare por um segundo');
+  const result=run(plano,{level});
+  assert.deepEqual(result.status,['ok','ok']);
+  assert.ok(result.xFim[0]>=300 && result.xFim[0]<=700);
+  assert.ok(result.totals.impulsos>1);
+});
+
+test('a targeted jump repeats after settling on the floor short of the finish',()=>{
+  const {plano}=tools.compileDeterministic('Pula forte, pula até B');
+  const result=run(plano);
+  assert.match(result.verdict,/^chegou/);
+  assert.ok(result.totals.impulsos>2);
+  assert.deepEqual(result.status,['ok','ok']);
+});
+
+test('a targeted impulse hands off when it crosses a non-finish zone in the air',()=>{
+  const level=FASES.find(f=>f.id==='piloto');
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula forte até a beirada, pare por um segundo');
+  const simulation=createSimulation(level,plano);
+  while(simulation.state().running && simulation.state().runner.i===0) simulation.step();
+  const {runner,ev}=simulation.state();
+  assert.equal(runner.i,1);
+  assert.equal(runner.status[0],'ok');
+  assert.ok(runner.xIni[1]>=level.zones.beirada.x0 && runner.xIni[1]<=level.zones.beirada.x1);
+  assert.equal(ev.pouso,false);
+});
+
+test('a jump waiting inside its target advances the body after launch before it completes',()=>{
+  const level={...flat,zones:{...flat.zones,marca:{x0:200,x1:250},zona:{x0:120,x1:900}}};
+  const t=createPlanTools(Object.keys(level.zones));
+  const {plano}=t.compileDeterministic('Pula forte até a marca, pula até a zona');
+  const simulation=createSimulation(level,plano);
+  while(simulation.state().running && simulation.state().totals.impulsos<2) simulation.step();
+  const launched=simulation.state();
+  assert.equal(launched.totals.impulsos,2);
+  assert.equal(launched.runner.i,1);
+  const launchY=launched.P.pelvis.y;
+  simulation.step();
+  assert.ok(simulation.state().P.pelvis.y<launchY);
+  while(simulation.state().running) simulation.step();
+  assert.deepEqual(simulation.state().runner.status,['ok','ok']);
+});
+
 for(const level of FASES){
   test(level.id+': fallback example fits budget and wins in the shared engine',()=>{
     validateLevel(level);

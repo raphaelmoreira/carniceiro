@@ -407,7 +407,7 @@ let lastDescartes = [], lastFonte = '—', lastFrase = '';
 
 // A mesma ação aceita pelo motor, sem a notação de diagnóstico.
 function playerAction(a){
-  const verbo = a.verbo==='cambalhota' ? 'Dar uma cambalhota'
+  const verbo = a.verbo==='cambalhota' ? (a.ate_tipo==='alvo' ? 'Dar cambalhotas' : 'Dar uma cambalhota')
     : a.verbo[0].toUpperCase()+a.verbo.slice(1);
   const intensidade = {fraco:'de leve', forte:'com força', maximo:'com força máxima'}[a.intensidade] || '';
   const quantidade = Number(a.ate_quantidade).toLocaleString('pt-BR');
