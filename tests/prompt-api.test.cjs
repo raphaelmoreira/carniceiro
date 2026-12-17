@@ -356,7 +356,9 @@ test('the source restores counted tumbles missing from an otherwise matching mod
     ['corra e de três canbalhotas.','correr\npular\ncambalhota',['correr','cambalhota','cambalhota','cambalhota']],
     ['pule e dê três cambalhotas','pular\ncambalhota',['pular','cambalhota','cambalhota','cambalhota']],
     ['Dê dois pulos e corra','correr',['pular','pular','correr']],
-    ['corra e não dê três canbalhotas','correr',['correr']]
+    ['corra e não dê três canbalhotas','correr',['correr']],
+    ['corra 3 passos, sem dar três cambalhotas','correr 3p',['correr']],
+    ['corra 3 passos, sem fazer três canbalhópas','correr 3p',['correr']]
   ]){
     const h=harness({edge:true,api:{availability:async()=>'available',create:async()=>({
       prompt:async()=>response,destroy(){}

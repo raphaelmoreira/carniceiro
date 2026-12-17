@@ -141,7 +141,7 @@ const PADROES_VERBO = [
   [/\b(and|caminh|levant|marcha)\w*|\bavanc(?:a|e|ar|ando)\b/, 'andar'],
 ];
 const PREFIXO_NEGADO = '\\b(?:nao|sem) ';
-const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|faca|faz) (?:(?:\\d+|'+Object.keys(NUMEXT).join('|')+') )?';
+const IMPULSO_NEGADO = PREFIXO_NEGADO+'(?:da|de|dar|faca|faz|fazer) (?:(?:\\d+|'+Object.keys(NUMEXT).join('|')+') )?';
 const RE_VERBO = PADROES_VERBO.map(([re,verbo])=>
   [new RegExp('(?<!'+PREFIXO_NEGADO+(IMPULSIVOS.has(verbo) ? '|'+IMPULSO_NEGADO : '')+')(?:'+re.source+')'),verbo]);
 const RE_VERBO_NEGADO = new RegExp('(?!sem parar\\b)'+PREFIXO_NEGADO+
