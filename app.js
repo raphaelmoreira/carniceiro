@@ -35,7 +35,7 @@ function modelAPI(){
 }
 function criarModelo(options){
   const api = modelAPI();
-  if(!api) throw new Error('A Prompt API não está disponível neste navegador. Use o modo determinístico e consulte Como ligar.');
+  if(!api) throw new Error('A Prompt API não está disponível neste navegador. Use o modo determinístico e consulte Como jogar.');
   return api.create(options);
 }
 // availability() não deve deixar o jogo preso em “verificando” nem impedir o fallback.
@@ -69,7 +69,7 @@ async function checkModel(){
       modelDetail = 'A política de permissões desta página bloqueia a IA local. Abra o jogo diretamente, fora do iframe.';
     }else if(!modelAPI()){
       modelStatus = 'missing';
-      modelDetail = 'O navegador não expôs a Prompt API. Não é possível baixar o modelo pelo site. Consulte as instruções do seu navegador abaixo.';
+      modelDetail = 'Sem a Prompt API, o jogo não pode baixar o modelo. Confira os requisitos do navegador.';
     }else{
       modelStatus = await disponibilidadeModelo();
       if(!['available','downloadable','downloading','unavailable'].includes(modelStatus)) throw new Error('Estado de disponibilidade não reconhecido.');
@@ -689,7 +689,7 @@ function syncModal(){
     ? 'Não foi possível verificar a IA local. Você pode continuar jogando sem ela.' : modelDetail;
   $('mestado').textContent = 'estado: ' + rot;
   $('mdica').textContent = detalhe || (modelStatus === 'available'
-    ? 'Modelo pronto. Feche esta janela e narre um movimento.'
+    ? ''
     : modelStatus === 'checking' ? 'Verificando a IA local…'
     : 'A API está disponível. Clique no botão para baixar ou acompanhar o download do modelo.');
   for(const id of ['baixar','baixar2']){

@@ -83,16 +83,15 @@
     min-width:0;overflow-wrap:anywhere;padding:22px 24px 24px}
   .modal h2{font-size:15px;font-weight:600;margin:0 0 4px}
   .modal .lead{color:var(--muted);font-size:13px;margin:0 0 16px}
-  .modal ol{margin:0;padding-left:20px}
-  .modal li{margin-bottom:12px;font-size:13.5px;line-height:1.5}
+  .modal h3{font-size:13.5px;font-weight:600;margin:0 0 4px}
+  .modal ol.lead{padding-left:20px}
+  .modal ol.lead li+li{margin-top:4px}
   .modal code{font-family:"IBM Plex Mono",monospace;font-size:12px;
     background:var(--panel);border:1px solid var(--line);padding:1px 5px;white-space:normal}
-  .modal .val{font-weight:600}
   .modal .nota{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
     font-size:12.5px;color:var(--muted);line-height:1.5}
   .modal .fecha{display:flex;gap:8px;margin-top:18px;align-items:center;flex-wrap:wrap}
   .modal .estado{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted)}
-  .copiavel{cursor:pointer;border-bottom:1px dotted var(--muted)}
   .build{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--paper);background:var(--rule);padding:1px 6px}
 
   /* stage */
@@ -289,22 +288,33 @@
 
     <select id="fase" style="font-family:inherit;font-size:12.5px;padding:2px 6px;
             background:var(--panel);border:1px solid var(--line)"></select>
-    <button id="ajuda" class="ghost mini">Como ligar</button>
+    <button id="ajuda" class="ghost mini">Como jogar</button>
     <div class="build blueprint-only">build 81</div>
     <button id="viewMode" class="ghost mini" aria-pressed="false">Modo blueprint</button>
   </header>
 
   <div class="backdrop" id="backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtit">
-      <h2 id="mtit">IA local no Chrome e no Edge</h2>
-      <p class="lead">O modelo roda no seu navegador, sem servidor e sem chave: Gemini Nano no
-        Chrome e o modelo fornecido pela Microsoft no Edge. Sem IA, o jogo continua funcionando
-        com o compilador determinístico, inclusive no modo automático.</p>
+      <h2 id="mtit">Como jogar</h2>
+      <h3>IA local (suporte a Chrome ou Edge)</h3>
+      <p class="lead">O modelo roda no seu navegador local. Gemini Nano no Chrome e o modelo fornecido pela Microsoft no Edge.</p>
 
-      <div class="nota" style="margin-top:0;padding-top:0;border:0;margin-bottom:14px">
-        <b id="mdica">Verificando a IA local…</b>
-      </div>
-      <div style="margin-bottom:16px">
+      <h3>Chrome</h3>
+      <ol class="lead">
+        <li>Use Chrome desktop atualizado (Prompt API disponível na versão 148 ou superior). Android e iOS não oferecem este modelo local.</li>
+        <li>Confira em <code>chrome://on-device-internals</code> os estados e registros do modelo.</li>
+        <li>O Chrome exige 22 GB livres no disco e GPU com mais de 4 GB de VRAM, ou CPU com pelo menos 16 GB de RAM e 4 núcleos. O download inicial precisa de conexão não limitada.</li>
+      </ol>
+
+      <h3>Microsoft Edge</h3>
+      <p class="lead">No Edge 158+ para computador, habilite <b>Prompt API</b> em <code>edge://flags</code> e reinicie o navegador.
+        Confira <b>Configurações → Copilot e IA → IA no dispositivo</b> ou <code>edge://on-device-internals</code>.</p>
+
+      <h3>Ativar a IA local</h3>
+      <p class="lead">Abra o jogo diretamente por HTTPS ou localhost e clique em <b>Baixar modelo</b> se o botão estiver disponível.
+        Você também pode jogar sem a IA.</p>
+      <p id="mdica" class="player-help">Verificando a IA local…</p>
+      <div>
         <button id="mdiag" class="blueprint-only">Diagnosticar</button>
         <button id="baixar2" class="ghost" disabled>Baixar modelo</button>
         <p id="modelNotice" class="player-help" role="status"></p>
@@ -313,40 +323,19 @@
           line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
       </div>
 
-      <h2 style="font-size:13.5px;margin-top:18px">Chrome</h2>
-      <ol>
-        <li>Use Chrome desktop atualizado (Prompt API disponível na web desde o Chrome 148).
-            Android e iOS não oferecem este modelo local.</li>
-        <li>Confira em <code class="copiavel" data-copy="chrome://on-device-internals">chrome://on-device-internals</code>
-            os estados e registros do modelo. Em computador gerenciado, políticas da organização
-            podem desativar a IA local; o site não pode contorná-las.</li>
-        <li>O Chrome exige sistema compatível, 22&nbsp;GB livres no disco e GPU com mais de
-            4&nbsp;GB de VRAM, ou CPU com pelo menos 16&nbsp;GB de RAM e 4 núcleos.
-            O download inicial precisa de conexão não limitada.</li>
-      </ol>
-      <h2 style="font-size:13.5px;margin-top:18px">Microsoft Edge</h2>
-      <ol>
-        <li>A Prompt API ainda é experimental. Para testar no seu computador, use Edge 158+
-            e abra <code class="copiavel" data-copy="edge://flags">edge://flags</code>.
-            Busque <b>Prompt API</b>, selecione <span class="val">Enabled</span> e reinicie o Edge.</li>
-        <li>Confira <b>Configurações → Copilot e IA → IA no dispositivo</b> e
-            <code class="copiavel" data-copy="edge://on-device-internals">edge://on-device-internals</code>.
-            O suporte depende também do sistema, GPU, espaço em disco e políticas do navegador.</li>
-        <li>Habilitar essa flag vale só para seu navegador. Liberar a experiência para outros
-            jogadores sem flags depende de um <i>origin trial</i> da Microsoft configurado no site.</li>
-      </ol>
+      <h3>Da largada à chegada</h3>
+      <p class="lead">Digite uma instrução ou use <b>Falar</b>, depois clique em <b>Executar</b> para tentar chegar ao ponto B.
+        O contador no campo mostra o limite de palavras da fase.</p>
+
       <div class="nota">
-        <b>API ausente não é modelo não baixado.</b> O site só pode iniciar um download depois
-        que o navegador disponibilizar a Prompt API. Use HTTPS ou localhost e, se estiver num
-        iframe, abra o jogo diretamente. Versão do navegador, sozinha, não garante suporte.
-        <br><br>Documentação:
+        Requisitos e configuração:
         <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome</a> ·
         <a href="https://learn.microsoft.com/en-us/microsoft-edge/web-ai/prompt-api" target="_blank" rel="noopener">Edge</a>.
       </div>
       <div class="fecha">
         <button id="mfechar">Fechar</button>
         <button id="mrever" class="ghost">Verificar de novo</button>
-        <span class="estado" id="mestado"></span>
+        <span class="estado blueprint-only" id="mestado"></span>
       </div>
     </div>
   </div>

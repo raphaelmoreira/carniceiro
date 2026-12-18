@@ -35,6 +35,13 @@ test('Fase 1 mirrors the start and finish in the canvas frame',()=>{
   assert.ok(x1<=width);
 });
 
+test('Como jogar labels the help dialog and starts with the local AI description',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<button id="ajuda"[^>]*>Como jogar<\/button>/);
+  assert.match(page,/<h2 id="mtit">Como jogar<\/h2>\s*<h3>IA local \(suporte a Chrome ou Edge\)<\/h3>\s*<p class="lead">O modelo roda no seu navegador local\. Gemini Nano no Chrome e o modelo fornecido pela Microsoft no Edge\.<\/p>/);
+  assert.match(page,/<h3>Chrome<\/h3>\s*<ol class="lead">\s*<li>Use Chrome desktop atualizado \(Prompt API disponível na versão 148 ou superior\)\. Android e iOS não oferecem este modelo local\.<\/li>\s*<li>Confira em <code>chrome:\/\/on-device-internals<\/code> os estados e registros do modelo\.<\/li>\s*<li>O Chrome exige 22 GB livres no disco e GPU com mais de 4 GB de VRAM, ou CPU com pelo menos 16 GB de RAM e 4 núcleos\. O download inicial precisa de conexão não limitada\.<\/li>\s*<\/ol>/);
+});
+
 test('unknown verb announcements use a visually hidden live region',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
