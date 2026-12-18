@@ -26,6 +26,11 @@ test('Fase 1 has enough words to execute each blueprint preset',()=>{
   for(const [,phrase] of presets) assert.ok(levels.wordCount(phrase)<=budget,phrase);
 });
 
+test('unknown verb announcements use a visually hidden live region',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[];
@@ -107,6 +112,7 @@ test('app boots without AI, executes the shared engine, and switching views pres
   get('frase').value='vai dançando sem parar';
   await get('run').events.click();
   assert.equal(get('inputFeedback').textContent,'');
+  assert.equal(get('unknownVerbStatus').textContent,'Ele não conhece o verbo dançar.');
   assert.doesNotMatch(get('inputFeedback').textContent,/8 passos/);
   assert.match(get('plan').innerHTML,/<s>dançar<\/s> \?/);
   const confused=vm.runInContext('snapshot()',ctx);
@@ -119,6 +125,7 @@ test('app boots without AI, executes the shared engine, and switching views pres
   get('viewMode').events.click();
   get('reset').events.click();
   assert.doesNotMatch(get('plan').innerHTML,/dançar/);
+  assert.equal(get('unknownVerbStatus').textContent,'');
   // A queued vague movement gets its limit only when the engine starts it.
   get('frase').value='Corre 8 passos, anda e pula';
   await get('run').events.click();

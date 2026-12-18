@@ -524,6 +524,9 @@ function syncState(){ ({P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,h
 function resetLevel(plan=[],frase='',verboDesconhecido){
   lastFrase=frase;
   duvida=verboDesconhecido === undefined ? null : {verbo:verboDesconhecido,inicio:performance.now()};
+  $('unknownVerbStatus').textContent=duvida
+    ? (duvida.verbo ? `Ele não conhece o verbo ${duvida.verbo}.` : 'Ele não reconheceu um verbo na ordem.')
+    : '';
   simulation=createSimulation(FASES[faseAtual],plan); syncState(); camX=0; clock.reset();
 }
 
@@ -533,6 +536,7 @@ $('run').addEventListener('click',async()=>{
   const id=++requestId,level=faseAtual;
   compiling=true;$('run').disabled=true;$('run').textContent='Interpretando…';
   $('cancelar').style.display='';
+  $('unknownVerbStatus').textContent='';
   try{
     const result=await compile(frase);
     if(id!==requestId || level!==faseAtual) return;
