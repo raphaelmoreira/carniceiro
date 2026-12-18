@@ -99,7 +99,6 @@
   .stage{position:relative;border:1px solid var(--rule);background:var(--stage);overflow:hidden}
   canvas{display:block;width:100%;height:auto}
   .hud{
-    position:absolute;left:0;right:0;bottom:0;
     display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;
     padding:6px 10px;
     font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);
@@ -207,7 +206,6 @@
   body[data-mode="player"] .cols{column-gap:28px}
   body[data-mode="player"] .planhead{min-height:24px;margin-bottom:6px}
   body[data-mode="player"] label.field{min-height:24px}
-  body[data-mode="player"] .hud{position:static}
   body[data-mode="player"] .model{display:none}
   body[data-mode="player"] textarea{font-family:inherit}
   body[data-mode="player"] textarea::placeholder{color:var(--muted);opacity:1}

@@ -40,6 +40,14 @@ test('unknown verb announcements use a visually hidden live region',()=>{
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
 });
 
+test('the shared HUD follows the canvas in normal flow in both modes',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<\/canvas>\s*<div class="hud">/);
+  const hudRules=[...page.matchAll(/\.hud\s*\{([^}]+)\}/g)];
+  assert.ok(hudRules.length>0);
+  for(const [,rule] of hudRules) assert.doesNotMatch(rule,/\bposition\s*:\s*(absolute|fixed)\b/);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[],curves=[];
