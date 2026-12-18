@@ -1,8 +1,8 @@
-import {FASES,GROUND,START_X,wordBudget,wordCount} from './levels.js';
+import {FASES,GROUND,START_X,FRAME_WIDTH,wordBudget,wordCount} from './levels.js';
 import {createPlanTools,aplicarTeto,MAX_INPUT} from './plan.js';
 import {createSimulation,ENGINE_VERSION,NOMES,OSSOS,PES,TAU,ALTURA_ESPINHO} from './engine.js';
 import {createClock} from './clock.js';
-const W=1800,H=680,S=2;
+const W=FRAME_WIDTH,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
 let planTools=createPlanTools(MANIFEST,FASES[0]);
@@ -287,7 +287,7 @@ function draw(now){
   const w = W/S, h = H/S;
   // câmera só entra em ação se ele passar da borda: sem isso, qualquer excesso
   // vira tela vazia e não dá para ver o que aconteceu
-  const alvoCam = Math.max(0, P.pelvis.x/S - w*0.7);
+  const alvoCam = FASES[faseAtual].cameraFixa ? 0 : Math.max(0, P.pelvis.x/S - w*0.7);
   camX += (alvoCam - camX) * 0.12;
   g.translate(-camX, 0);
 

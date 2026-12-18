@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FASES,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
+import {FASES,FRAME_WIDTH,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
 import {createPlanTools} from '../plan.js';
 import {createSimulation,DT} from '../engine.js';
 import {createClock} from '../clock.js';
@@ -31,20 +31,32 @@ test('Fase 1 is the default flat course and one bare run stops safely before the
   assert.equal(result.simulation.state().P.pelvis.x,stoppedAt);
 });
 
-test('Fase 1 can be finished by chaining two bare runs',()=>{
+test('two bare runs are not enough to reach the far finish in Fase 1',()=>{
   const {plano}=tools.compileDeterministic('Corre e depois corre');
   assert.equal(plano.length,2);
   const result=run(plano);
-  assert.match(result.verdict,/^chegou/);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
   assert.equal(result.simulation.state().morto,false);
 });
 
 test('explicit finish names reach B in Fase 1 without local AI',()=>{
+  const level=FASES[0];
   for(const destination of ['B','o ponto B','a chegada','o fim','o final',
     'o fim da fase','o fim do percurso','o fim do caminho']){
-    const {plano}=tools.compileDeterministic('Corre até '+destination);
+    const phrase='Corre até '+destination;
+    assert.ok(wordCount(phrase)<=wordBudget(level));
+    const {plano}=tools.compileDeterministic(phrase);
     assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],destination);
     assert.match(run(plano).verdict,/^chegou/,destination);
+  }
+});
+
+test('slow targeted running, walking and crawling have time to reach the far finish',()=>{
+  for(const phrase of ['Corre devagar até B','Anda devagar até B','Rasteja até B','Rasteja devagar até B']){
+    const {plano}=tools.compileDeterministic(phrase);
+    const result=run(plano);
+    assert.match(result.verdict,/^chegou/,phrase);
+    assert.deepEqual(result.status,['ok'],phrase);
   }
 });
 
@@ -163,6 +175,18 @@ test('a targeted jump repeats after settling on the floor short of the finish',(
   assert.match(result.verdict,/^chegou/);
   assert.ok(result.totals.impulsos>2);
   assert.deepEqual(result.status,['ok','ok']);
+});
+
+test('a targeted jump lands inside the Fase 1 frame without clipping the stickman',()=>{
+  const {plano}=tools.compileDeterministic('Corre 8 passos e pula até B');
+  const simulation=createSimulation(FASES[0],plano);
+  while(simulation.state().running){
+    simulation.step();
+    const {P}=simulation.state();
+    assert.ok(Object.values(P).every(p=>p.x < FRAME_WIDTH));
+    assert.ok(P.head.x+13 <= FRAME_WIDTH);
+  }
+  assert.match(simulation.state().verdict,/^chegou/);
 });
 
 test('a targeted impulse hands off when it crosses a non-finish zone in the air',()=>{

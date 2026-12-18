@@ -1,12 +1,16 @@
 export const GROUND = 500;
 export const START_X = 150;
+export const FRAME_WIDTH = 1800;
+const TUTORIAL_FINISH_X = FRAME_WIDTH - START_X;
 export const FASES = [
   {
-    id:'reta', version:1, nome:'Fase 1', tutorial:true,
+    id:'reta', version:2, nome:'Fase 1', tutorial:true, cameraFixa:true,
     example:'Corre 3 passos e corre até a chegada',
     folga:9,
     obstaculos: [],
-    zones: { chegada:{x0:730,x1:850,aberta:true} }
+    prazoTentativa:90,
+    limiteDireita:FRAME_WIDTH-16,
+    zones: { chegada:{x0:TUTORIAL_FINISH_X,x1:TUTORIAL_FINISH_X+120,aberta:true} }
   },
   {
     id:'piloto', version:1, example:'Corre 8 passos, pula com força e corre até a chegada', nome: 'Piloto · 1 vão',
@@ -34,6 +38,7 @@ export const FASES = [
 
 
 export const wordBudget = level => 4 + 4*level.obstaculos.length + (level.folga ?? 5);
+export const attemptTimeLimit = level => level.prazoTentativa ?? 30;
 export const wordCount = text => (text.trim().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
 export function validateLevel(level){
   if(!level || !/^[a-z0-9-]+$/.test(level.id) || !Number.isInteger(level.version) || level.version < 1 ||
