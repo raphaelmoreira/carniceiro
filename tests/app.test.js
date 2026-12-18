@@ -44,6 +44,7 @@ test('the plan follows the stage and precedes the prompt in the shared phase lay
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?<\/p>\s*<\/div>\s*<section aria-labelledby="planTitle">[\s\S]*?<\/section>\s*<section class="phase-prompt">/);
   assert.match(page,/grid-template-areas:"scene plan" "prompt plan"/);
+  assert.match(page,/grid-template-columns:minmax\(0,7fr\) minmax\(0,3fr\)/);
   assert.match(page,/grid-template-areas:"scene" "plan" "prompt"/);
 });
 
