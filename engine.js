@@ -23,6 +23,7 @@ const OBSTACULOS=structuredClone(level.obstaculos), ZONES=structuredClone(level.
 const {normalizePlan,descAte}=createPlanTools(Object.keys(ZONES));
 const acceptedPlan=normalizePlan(plan);
 const limiteTentativa=attemptTimeLimit(level);
+const limiteDireita=level.limiteDireita ?? Infinity;
 const totals={passos:0,bracadas:0,impulsos:0};
 let elapsed=0, verdict='', running=acceptedPlan.length>0;
 const GRAV = .44, DAMP = .994, ITER = 7;
@@ -99,6 +100,7 @@ function collide(){
     const p = P[n];
     p.ground = false;
     if(p.x < 20) p.x = 20;
+    if(p.x > limiteDireita) p.x = p.px = limiteDireita;
     // bloco a meia altura: resolve pelo eixo de menor penetração. Pela lateral
     // ele é barrado; por baixo é empurrado para o vão.
     const tt = tetoEm(p.x, p.y);

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FASES,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
+import {FASES,FRAME_WIDTH,GROUND,START_X,validateLevel,wordBudget,wordCount} from '../levels.js';
 import {createPlanTools} from '../plan.js';
 import {createSimulation,DT} from '../engine.js';
 import {createClock} from '../clock.js';
@@ -175,6 +175,18 @@ test('a targeted jump repeats after settling on the floor short of the finish',(
   assert.match(result.verdict,/^chegou/);
   assert.ok(result.totals.impulsos>2);
   assert.deepEqual(result.status,['ok','ok']);
+});
+
+test('a targeted jump lands inside the Fase 1 frame without clipping the stickman',()=>{
+  const {plano}=tools.compileDeterministic('Corre 8 passos e pula até B');
+  const simulation=createSimulation(FASES[0],plano);
+  while(simulation.state().running){
+    simulation.step();
+    const {P}=simulation.state();
+    assert.ok(Object.values(P).every(p=>p.x < FRAME_WIDTH));
+    assert.ok(P.head.x+13 <= FRAME_WIDTH);
+  }
+  assert.match(simulation.state().verdict,/^chegou/);
 });
 
 test('a targeted impulse hands off when it crosses a non-finish zone in the air',()=>{

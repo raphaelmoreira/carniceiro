@@ -9,6 +9,7 @@ export const FASES = [
     folga:9,
     obstaculos: [],
     prazoTentativa:90,
+    limiteDireita:FRAME_WIDTH-16,
     zones: { chegada:{x0:TUTORIAL_FINISH_X,x1:TUTORIAL_FINISH_X+120,aberta:true} }
   },
   {
