@@ -423,11 +423,13 @@ function parseVerboDesconhecido(txt){
 }
 
 function inferirVerboDesconhecido(frase){
-  const t=frase.toLowerCase().normalize('NFC').trim();
-  const verbo=t.match(/^(?:(?:vai|vá|ir|você|boneco)\s+)*(\p{L}+)/u)?.[1];
+  const t=frase.toLowerCase().normalize('NFC')
+    .replace(/^(?:[\s,!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|vai|vá|ir|você|boneco|não|se)(?!\p{L}))+[\s,!.?]*/u,'');
+  const verbo=t.match(/^[\s,!.?]*(\p{L}+)/u)?.[1];
   if(!verbo) return '';
   if(/(?:ando|endo|indo)$/u.test(verbo)) return verbo.slice(0,-3)+'r';
   if(/(?:ar|er|ir|or)$/u.test(verbo)) return verbo;
+  if(/(?:[^aeiouáéíóúãõ]e|oe)$/u.test(verbo)) return verbo.replace(/nce$/u,'nçe').slice(0,-1)+'ar';
   if(/[ae]$/u.test(verbo)) return verbo+'r';
   return verbo;
 }
