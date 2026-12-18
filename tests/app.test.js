@@ -40,6 +40,14 @@ test('unknown verb announcements use a visually hidden live region',()=>{
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
 });
 
+test('the shared HUD follows the canvas in normal flow in both modes',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<\/canvas>\s*<div class="hud">/);
+  const hudRules=[...page.matchAll(/\.hud\s*\{([^}]+)\}/g)];
+  assert.ok(hudRules.length>0);
+  for(const [,rule] of hudRules) assert.doesNotMatch(rule,/\bposition\s*:\s*(absolute|fixed)\b/);
+});
+
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
   const elements=new Map(),frames=[],curves=[];
@@ -82,13 +90,30 @@ test('app boots without AI, executes the shared engine, and switching views pres
   const telemetry=()=>['hPassos','hBracadas','hAcao','hT'].map(id=>get(id).textContent);
   frame(0);
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
+  assert.equal(get('hTentativa').textContent,0);
+  assert.equal(get('hFaltam').textContent,'—');
   assert.equal(get('playerStatus').textContent,'');
+  get('frase').value='corre';
+  await get('run').events.click();
+  for(let n=0;n<=90;n++)frame(n*1000/60);
+  assert.equal(get('hTentativa').textContent,1);
+  assert.equal(get('hFaltam').textContent,
+    Math.ceil((levels.FASES[0].zones.chegada.x0-vm.runInContext('P.pelvis.x',ctx))/engine.AVG_STEP_LENGTH));
+  assert.ok(get('hFaltam').textContent>0);
+  get('reset').events.click();
+  frame(0);
+  assert.equal(get('hTentativa').textContent,1);
+  assert.equal(get('hFaltam').textContent,'—');
   get('frase').value='Corre até B';
   await get('run').events.click();
   for(let n=0;n<=400;n++)frame(n*1000/60);
   assert.match(get('hVerdict').textContent,/^chegou/);
+  assert.equal(get('hTentativa').textContent,2);
+  assert.equal(get('hFaltam').textContent,0);
   assert.equal(vm.runInContext('camX',ctx),0);
   get('fase').events.change({target:{value:'1'}});
+  frame(0);
+  assert.equal(get('hTentativa').textContent,0);
   assert.equal(vm.runInContext('simulation.levelId',ctx),'piloto');
   assert.equal(document.body.dataset.tutorial,'false');
   get('frase').value=levels.FASES[1].example;

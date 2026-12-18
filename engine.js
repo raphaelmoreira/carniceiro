@@ -4,6 +4,8 @@ import {createPlanTools,IMPULSIVOS,MULT_INT,GANHO_EQ,IMPULSO_V,TIMEOUT,VEL_ESPER
 export const ENGINE_VERSION = '1';
 export const DT = 1/60;
 export const ALTURA_ESPINHO=46;
+const RUN_STRIDE=21;
+export const AVG_STEP_LENGTH=2*RUN_STRIDE;
 export const TAU=Math.PI*2;
 export const NOMES = ['head','neck','pelvis','elbowL','handL','elbowR','handR','kneeL','footL','kneeR','footR'];
 export const OSSOS = [
@@ -136,7 +138,7 @@ function collide(){
 
 // uma única fonte de verdade da marcha: a velocidade sai daqui, não de um número solto
 const GAIT = {
-  correr:     {legLen:32, stride:21, lift:16, ang:.20,  armSw:15, cad:2.6},
+  correr:     {legLen:32, stride:RUN_STRIDE, lift:16, ang:.20,  armSw:15, cad:2.6},
   andar:      {legLen:34, stride:22, lift:17, ang:.07,  armSw:9,  cad:1.3},
   parar:      {legLen:34, stride:0,  lift:0,  ang:0,    armSw:3,  cad:0},
   agachar:    {legLen:19, stride:0,  lift:0,  ang:.16,  armSw:3,  cad:0},

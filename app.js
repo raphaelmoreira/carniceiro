@@ -1,10 +1,11 @@
 import {FASES,GROUND,START_X,FRAME_WIDTH,wordBudget,wordCount} from './levels.js';
 import {createPlanTools,aplicarTeto,MAX_INPUT} from './plan.js';
-import {createSimulation,ENGINE_VERSION,NOMES,OSSOS,PES,TAU,ALTURA_ESPINHO} from './engine.js';
+import {createSimulation,ENGINE_VERSION,NOMES,OSSOS,PES,TAU,ALTURA_ESPINHO,AVG_STEP_LENGTH} from './engine.js';
 import {createClock} from './clock.js';
 const W=FRAME_WIDTH,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
+let tentativa=0;
 let planTools=createPlanTools(MANIFEST,FASES[0]);
 let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,
   parseVerboDesconhecido,inferirVerboDesconhecido}=planTools;
@@ -436,8 +437,14 @@ function tick(now){
   $('hBracadas').textContent=ev.bracada;
   $('hT').textContent=elapsed.toFixed(1);
   $('hAcao').textContent=a ? a.verbo : runner ? 'plano concluído' : '—';
+  $('hTentativa').textContent=tentativa;
+  const chegada=ZONES.chegada;
+  const chegou=verdict.startsWith('chegou');
+  $('hFaltam').textContent=verdict && !compiling && chegada
+    ? chegou ? 0 : Math.ceil(Math.max(0,chegada.x0-P.pelvis.x)/AVG_STEP_LENGTH)
+    : '—';
   $('hVerdict').textContent=verdict;
-  $('hVerdict').className='verdict '+(verdict.startsWith('chegou')?'win':verdict?'lose':'');
+  $('hVerdict').className='verdict '+(chegou?'win':verdict?'lose':'');
   $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':
     duvida || FASES[faseAtual].tutorial?'':'Escreva sua ordem e veja o que acontece.');
   renderPlan();
@@ -523,6 +530,7 @@ function renderPlan(){
 }
 
 function carregarFase(i){
+  if(i!==faseAtual) tentativa=0;
   faseAtual = i;
   const fase = FASES[i];
   OBSTACULOS = fase.obstaculos;
@@ -560,6 +568,7 @@ function resetLevel(plan=[],frase='',verboDesconhecido){
 $('run').addEventListener('click',async()=>{
   const frase=$('frase').value.trim();
   if(compiling || !frase || !pintaPalavras()) return;
+  tentativa++;
   const id=++requestId,level=faseAtual;
   compiling=true;$('run').disabled=true;$('run').textContent='Interpretando…';
   $('cancelar').style.display='';
