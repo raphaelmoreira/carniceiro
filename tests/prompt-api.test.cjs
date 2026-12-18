@@ -295,6 +295,32 @@ test('each uncached model compilation gets an independent session and destroys i
   await h.ctx.compile('corre 3 passos');
   assert.equal(created,3,'schema transport has a different cache entry');
 });
+
+test('clearing game data confirms first, purges the plan cache and destroys the warm session',async()=>{
+  let created=0, destroyed=0;
+  const h=harness({api:{
+    availability:async()=> 'available',
+    create:async()=>{
+      created++;
+      return {clone:async()=>({prompt:async()=> 'correr',destroy(){}}),destroy(){destroyed++;}};
+    }
+  }});
+  h.ctx.pintaPalavras=()=>true;
+  h.ctx.confirm=()=>false;
+  assert.doesNotMatch((await h.ctx.compile('corre')).fonte,/cache/);
+  await h.$('limparDados').click();
+  assert.match((await h.ctx.compile('corre')).fonte,/cache/);
+  assert.equal(destroyed,0);
+
+  h.ctx.confirm=()=>true;
+  await h.$('limparDados').click();
+  assert.equal(h.run('cachePlano.size'),0);
+  assert.equal(h.run('sessao'),null);
+  assert.equal(destroyed,1);
+  assert.equal(h.$('limparStatus').textContent,'Pronto: cache do jogo apagado.');
+  assert.doesNotMatch((await h.ctx.compile('corre')).fonte,/cache/);
+  assert.equal(created,2);
+});
 test('clonable pristine sessions are reused only as bases, never prompted',async()=>{
   let clones=0,destroyed=0;
   const h=harness({api:{availability:async()=>'available',create:async()=>({

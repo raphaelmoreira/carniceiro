@@ -106,7 +106,7 @@ Chrome do autor ainda não foi confirmada.
 
 ### Confirmar e baixar o modelo
 
-1. No jogo, abra **Como ligar → Verificar de novo** e depois **Diagnosticar**.
+1. No modo blueprint, abra **Como jogar → Verificar de novo** e depois **Diagnosticar**.
    O diagnóstico deve deixar de mostrar `LanguageModel: AUSENTE`.
 2. Se o modelo estiver **não baixado**, clique em **Baixar modelo** e aguarde o
    download; se estiver **baixando…**, aguarde até ficar **pronto**.
@@ -123,7 +123,7 @@ API ausente, modelo indisponível, download pendente, contexto inseguro e falha 
 verificação. Uma verificação sem resposta expira após 5 segundos. Diagnosticar
 não cria sessões nem dispara downloads; o botão de download requer um clique.
 
-Use **Como ligar → Diagnosticar** para obter navegador, plataforma, origem, contexto
+Use **Como jogar → Diagnosticar** no modo blueprint para obter navegador, plataforma, origem, contexto
 seguro e estado da API. Para investigar o modelo, abra `chrome://on-device-internals`
 ou `edge://on-device-internals`. O site não consegue confirmar sozinho o canal,
 as políticas administrativas ou o motivo exato de uma API ausente.
