@@ -100,7 +100,7 @@
   canvas{display:block;width:100%;height:auto}
   .hud{
     position:absolute;left:0;right:0;bottom:0;
-    display:flex;gap:18px;align-items:center;
+    display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;
     padding:6px 10px;
     font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);
     background:var(--hud);border-top:1px solid var(--line);
@@ -111,7 +111,7 @@
   .verdict.lose{color:var(--alert)}
 
   /* columns */
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
   @media(max-width:860px){.cols{grid-template-columns:1fr}}
 
   label.field{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
@@ -203,8 +203,10 @@
   body[data-mode="player"] .blueprint-only{display:none!important}
   body[data-mode="player"][data-tutorial="true"] .prompt-help{display:none}
   body[data-mode="player"] .brand-logo{color:#fff}
-  body[data-mode="player"] .wrap{max-width:1040px;padding-top:32px}
-  body[data-mode="player"] .cols{grid-template-columns:1fr;max-width:720px;margin:20px auto 0}
+  body[data-mode="player"] .wrap{padding-top:32px}
+  body[data-mode="player"] .cols{column-gap:28px}
+  body[data-mode="player"] .planhead{min-height:24px;margin-bottom:6px}
+  body[data-mode="player"] label.field{min-height:24px}
   body[data-mode="player"] .hud{position:static}
   body[data-mode="player"] .model{display:none}
   body[data-mode="player"] textarea{font-family:inherit}
@@ -223,7 +225,7 @@
     .brand{width:100%;gap:12px;margin-bottom:6px}
     .brand-logo{width:230px}
     .brand .sub{max-width:80px;font-size:11px}
-    .hud{gap:10px;flex-wrap:wrap;font-size:10px}
+    .hud{gap:4px 10px;font-size:10px}
     button{padding:8px 10px}
   }
 </style>
@@ -346,6 +348,8 @@
       <div>braçadas <b id="hBracadas">0</b></div>
       <div>ação <b id="hAcao">—</b></div>
       <div>t <b id="hT">0.0</b>s</div>
+      <div>tentativa <b id="hTentativa">0</b></div>
+      <div title="Distância estimada até B ao fim da tentativa">até B (passos) <b id="hFaltam">—</b></div>
       <div class="verdict" id="hVerdict"></div>
     </div>
   </div>
