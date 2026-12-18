@@ -26,6 +26,15 @@ test('Fase 1 has enough words to execute each blueprint preset',()=>{
   for(const [,phrase] of presets) assert.ok(levels.wordCount(phrase)<=budget,phrase);
 });
 
+test('Fase 1 mirrors the start and finish in the canvas frame',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const width=Number(page.match(/<canvas\b[^>]*\bwidth="(\d+)"/)?.[1]);
+  const {x0,x1}=levels.FASES[0].zones.chegada;
+  assert.equal(width,levels.FRAME_WIDTH);
+  assert.equal(width-x0,levels.START_X);
+  assert.ok(x1<=width);
+});
+
 test('unknown verb announcements use a visually hidden live region',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
@@ -74,6 +83,11 @@ test('app boots without AI, executes the shared engine, and switching views pres
   frame(0);
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
   assert.equal(get('playerStatus').textContent,'');
+  get('frase').value='Corre até B';
+  await get('run').events.click();
+  for(let n=0;n<=400;n++)frame(n*1000/60);
+  assert.match(get('hVerdict').textContent,/^chegou/);
+  assert.equal(vm.runInContext('camX',ctx),0);
   get('fase').events.change({target:{value:'1'}});
   assert.equal(vm.runInContext('simulation.levelId',ctx),'piloto');
   assert.equal(document.body.dataset.tutorial,'false');

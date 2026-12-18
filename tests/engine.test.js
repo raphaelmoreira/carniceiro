@@ -31,18 +31,21 @@ test('Fase 1 is the default flat course and one bare run stops safely before the
   assert.equal(result.simulation.state().P.pelvis.x,stoppedAt);
 });
 
-test('Fase 1 can be finished by chaining two bare runs',()=>{
+test('two bare runs are not enough to reach the far finish in Fase 1',()=>{
   const {plano}=tools.compileDeterministic('Corre e depois corre');
   assert.equal(plano.length,2);
   const result=run(plano);
-  assert.match(result.verdict,/^chegou/);
+  assert.equal(result.verdict,'plano acabou fora da chegada');
   assert.equal(result.simulation.state().morto,false);
 });
 
 test('explicit finish names reach B in Fase 1 without local AI',()=>{
+  const level=FASES[0];
   for(const destination of ['B','o ponto B','a chegada','o fim','o final',
     'o fim da fase','o fim do percurso','o fim do caminho']){
-    const {plano}=tools.compileDeterministic('Corre até '+destination);
+    const phrase='Corre até '+destination;
+    assert.ok(wordCount(phrase)<=wordBudget(level));
+    const {plano}=tools.compileDeterministic(phrase);
     assert.deepEqual(plano.map(a=>[a.ate_tipo,a.ate_alvo]),[['alvo','chegada']],destination);
     assert.match(run(plano).verdict,/^chegou/,destination);
   }
