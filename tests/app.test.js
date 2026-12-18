@@ -46,6 +46,7 @@ test('the plan follows the stage and precedes the prompt in the shared phase lay
   assert.match(page,/grid-template-areas:"scene plan" "prompt plan"/);
   assert.match(page,/grid-template-columns:minmax\(0,7fr\) minmax\(0,3fr\)/);
   assert.match(page,/grid-template-areas:"scene" "plan" "prompt"/);
+  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*width:min\(100%,calc\(max\(200px,100dvh - 440px\) \* 1800 \/ 680\)\)/);
 });
 
 test('the shared HUD follows the canvas in normal flow in both modes',()=>{
