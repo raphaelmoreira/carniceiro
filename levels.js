@@ -8,6 +8,7 @@ export const FASES = [
     example:'Corre 3 passos e corre até a chegada',
     folga:9,
     obstaculos: [],
+    prazoTentativa:90,
     zones: { chegada:{x0:TUTORIAL_FINISH_X,x1:TUTORIAL_FINISH_X+120,aberta:true} }
   },
   {
@@ -36,6 +37,7 @@ export const FASES = [
 
 
 export const wordBudget = level => 4 + 4*level.obstaculos.length + (level.folga ?? 5);
+export const attemptTimeLimit = level => level.prazoTentativa ?? 30;
 export const wordCount = text => (text.trim().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
 export function validateLevel(level){
   if(!level || !/^[a-z0-9-]+$/.test(level.id) || !Number.isInteger(level.version) || level.version < 1 ||

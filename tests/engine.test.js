@@ -51,6 +51,15 @@ test('explicit finish names reach B in Fase 1 without local AI',()=>{
   }
 });
 
+test('slow targeted running, walking and crawling have time to reach the far finish',()=>{
+  for(const phrase of ['Corre devagar até B','Anda devagar até B','Rasteja até B','Rasteja devagar até B']){
+    const {plano}=tools.compileDeterministic(phrase);
+    const result=run(plano);
+    assert.match(result.verdict,/^chegou/,phrase);
+    assert.deepEqual(result.status,['ok'],phrase);
+  }
+});
+
 test('the end of the ledge is the ledge, not the course finish',()=>{
   const level=FASES.find(f=>f.id==='piloto');
   const pilotTools=createPlanTools(Object.keys(level.zones));

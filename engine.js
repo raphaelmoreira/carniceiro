@@ -1,4 +1,4 @@
-import {GROUND,START_X,validateLevel} from './levels.js';
+import {GROUND,START_X,attemptTimeLimit,validateLevel} from './levels.js';
 import {createPlanTools,IMPULSIVOS,MULT_INT,GANHO_EQ,IMPULSO_V,TIMEOUT,VEL_ESPERADA,
  DURACAO_MINIMA,DURACAO_MINIMA_IMPULSO,PADRAO_CICLOS,PADRAO_VAGO_ALEATORIO} from './plan.js';
 export const ENGINE_VERSION = '1';
@@ -22,6 +22,7 @@ validateLevel(level);
 const OBSTACULOS=structuredClone(level.obstaculos), ZONES=structuredClone(level.zones);
 const {normalizePlan,descAte}=createPlanTools(Object.keys(ZONES));
 const acceptedPlan=normalizePlan(plan);
+const limiteTentativa=attemptTimeLimit(level);
 const totals={passos:0,bracadas:0,impulsos:0};
 let elapsed=0, verdict='', running=acceptedPlan.length>0;
 const GRAV = .44, DAMP = .994, ITER = 7;
@@ -421,9 +422,10 @@ class Runner{
     if(a.verbo === 'parar' || a.verbo === 'agachar') return TIMEOUT;
     const z = ZONES[a.ate_alvo];
     if(!z) return TIMEOUT;
-    const d = Math.abs(z.x0 - P.pelvis.x);
+    const prazoEstendido = level.prazoTentativa != null && !IMPULSIVOS.has(a.verbo);
+    const d = Math.abs(z.x0 - (prazoEstendido ? this.xIni[this.i] : P.pelvis.x));
     const v = Math.max(30, (VEL_ESPERADA[a.verbo]||100) * (MULT_INT[a.intensidade]||.85));
-    return Math.min(18, Math.max(TIMEOUT, d/v * 2.2));
+    return Math.min(prazoEstendido ? limiteTentativa : 18, Math.max(TIMEOUT, d/v * 2.2));
   }
   // preenche o que o jogador deixou em branco, e registra o que foi preenchido
   preencherVago(){
@@ -535,7 +537,7 @@ function step(){
       verdict = inZone('chegada') ? (dePe ? 'chegou' : 'chegou caído') : 'plano acabou fora da chegada';
     }
 
-  if(running && elapsed>=30){running=false;verdict='tempo da tentativa esgotado';}
+  if(running && elapsed>=limiteTentativa){running=false;verdict='tempo da tentativa esgotado';}
 }
 function state(){
  return {P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos,totals};
