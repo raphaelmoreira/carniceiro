@@ -57,13 +57,13 @@ test('unknown verb announcements use a visually hidden live region',()=>{
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
 });
 
-test('the plan follows the stage and precedes the prompt in the shared phase layout',()=>{
+test('the prompt and then the plan share the right column and follow the stage on narrow screens',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?<\/p>\s*<\/div>\s*<section aria-labelledby="planTitle">[\s\S]*?<\/section>\s*<section class="phase-prompt">/);
-  assert.match(page,/grid-template-areas:"scene plan" "prompt plan"/);
+  assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?<\/p>\s*<\/div>\s*<section class="phase-prompt">[\s\S]*?<\/section>\s*<section aria-labelledby="planTitle">/);
+  assert.match(page,/grid-template-areas:"scene prompt" "scene plan"/);
   assert.match(page,/grid-template-columns:minmax\(0,7fr\) minmax\(0,3fr\)/);
-  assert.match(page,/grid-template-areas:"scene" "plan" "prompt"/);
-  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*max-height:max\(200px,100dvh - 440px\)/);
+  assert.match(page,/grid-template-areas:"scene" "prompt" "plan"/);
+  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*max-height:max\(200px,100dvh - 200px\)/);
 });
 
 test('the shared HUD follows the canvas in normal flow in both modes',()=>{
@@ -122,6 +122,13 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.equal(get('cv').width,wideWidth);
   assert.ok(lines.some(([method,x,y],i)=>method==='move' && x===-extra && y===levels.GROUND/2 &&
     lines[i+1]?.[0]==='line' && lines[i+1][1]===levels.FRAME_WIDTH/2+extra && lines[i+1][2]===y));
+  const canvas=get('cv'), wideBounds=canvas.getBoundingClientRect;
+  canvas.getBoundingClientRect=()=>({width:1056,height:500});
+  frame(0);
+  assert.equal(canvas.width,levels.FRAME_WIDTH);
+  assert.equal(canvas.height,Math.round(levels.FRAME_WIDTH*500/1056));
+  assert.ok(lines.some(([method,,y])=>method==='line' && y===canvas.height/2));
+  canvas.getBoundingClientRect=wideBounds;
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
   assert.equal(get('hTentativa').textContent,0);
   assert.equal(get('hFaltam').textContent,'—');

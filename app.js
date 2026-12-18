@@ -286,12 +286,15 @@ let camX = 0;
 function draw(now){
   const {width,height} = cv.getBoundingClientRect();
   const sceneWidth = width || W;
-  const renderWidth = Math.max(W,Math.round(H*sceneWidth/(height || H)));
+  const aspect = sceneWidth/(height || H);
+  const renderWidth = Math.max(W,Math.round(H*aspect));
+  const renderHeight = Math.max(H,Math.round(W/aspect));
   if(cv.width !== renderWidth) cv.width = renderWidth;
+  if(cv.height !== renderHeight) cv.height = renderHeight;
   g.setTransform(1,0,0,1,0,0);
-  g.clearRect(0,0,renderWidth,H);
+  g.clearRect(0,0,renderWidth,renderHeight);
   g.scale(S,S);
-  const w = renderWidth/S, h = H/S;
+  const w = renderWidth/S, h = renderHeight/S;
   // câmera só entra em ação se ele passar da borda: sem isso, qualquer excesso
   // vira tela vazia e não dá para ver o que aconteceu
   const fixa = FASES[faseAtual].cameraFixa;
