@@ -40,6 +40,13 @@ test('unknown verb announcements use a visually hidden live region',()=>{
   assert.match(page,/<p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"><\/p>/);
 });
 
+test('the plan follows the stage and precedes the prompt in the shared phase layout',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?<\/p>\s*<\/div>\s*<section aria-labelledby="planTitle">[\s\S]*?<\/section>\s*<section class="phase-prompt">/);
+  assert.match(page,/grid-template-areas:"scene plan" "prompt plan"/);
+  assert.match(page,/grid-template-areas:"scene" "plan" "prompt"/);
+});
+
 test('the shared HUD follows the canvas in normal flow in both modes',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<\/canvas>\s*<div class="hud">/);
