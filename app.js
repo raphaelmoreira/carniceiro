@@ -253,6 +253,32 @@ const cv = document.getElementById('cv'), g = cv.getContext('2d');
 const css = getComputedStyle(document.body);
 const col = n => css.getPropertyValue(n).trim();
 
+const QUESTION_SKETCHES = [
+  [[-5,-2],[-6,-8,1,-8],[7,-8,6,-2],[5,1,1,3],[-.5,4,0,6],[-.3,10,.4,10.6]],
+  [[-5.8,-1],[-7,-7,0,-8.8],[6,-9,6.7,-3],[7,.5,2,2],[-1,3,-.5,5.4],[-.7,10.7,.1,10.1]],
+  [[-4.7,-2.8],[-6,-8,1.9,-7.4],[7.4,-7,6,-1.2],[5.5,1.4,.8,3.4],[-1,4,-.4,6.2],[.2,9.7,.7,10.4]],
+  [[-5.4,-1.9],[-6.8,-8.5,.5,-8.2],[6.9,-8,6.4,-2.5],[6.5,.5,2.5,2.4],[.2,3.3,.1,5.9],[-.2,10.5,.5,10.9]]
+];
+
+function drawQuestionMark(head, elapsedMs){
+  const frame = Math.floor(Math.max(0,elapsedMs)/125);
+  const [start,...strokes] = QUESTION_SKETCHES[frame%QUESTION_SKETCHES.length];
+  const [x,y,endX,endY] = strokes.pop();
+  g.save();
+  g.translate(head.x/S+16,head.y/S-24);
+  const size = frame===0 ? .68 : frame===1 ? 1.08 : 1;
+  g.scale(size,size);
+  g.strokeStyle = col('--ink');
+  g.lineWidth = 1.65;
+  g.beginPath();
+  g.moveTo(...start);
+  for(const stroke of strokes) g.quadraticCurveTo(...stroke);
+  g.moveTo(x,y);
+  g.lineTo(endX,endY);
+  g.stroke();
+  g.restore();
+}
+
 let camX = 0;
 function draw(now){
   g.setTransform(1,0,0,1,0,0);
@@ -385,6 +411,7 @@ function draw(now){
   g.beginPath();
   g.arc(P.head.x/S, P.head.y/S, 6.5, 0, TAU);
   g.fillStyle = morto ? col('--alert') : col('--ink'); g.fill();
+  if(duvida) drawQuestionMark(P.head,now-duvida.inicio);
 
   // ele saiu por cima: marca onde está para não perdermos a leitura
   const py = P.pelvis.y/S, px = P.pelvis.x/S;

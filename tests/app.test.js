@@ -33,13 +33,15 @@ test('unknown verb announcements use a visually hidden live region',()=>{
 
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
-  const elements=new Map(),frames=[];
+  const elements=new Map(),frames=[],curves=[];
   const make=()=>({
     value:'',textContent:'',innerHTML:'',dataset:{},style:{},className:'',disabled:false,checked:false,
     events:{},classList:{add(){},remove(){},toggle(){}},
     addEventListener(name,callback){this.events[name]=callback;},
     setAttribute(){},appendChild(){},
-    getContext(){return new Proxy({},{get:()=>()=>{}});}
+    getContext(){
+      return new Proxy({quadraticCurveTo:(...points)=>curves.push(points)},{get:(ctx,key)=>ctx[key] ?? (()=>{})});
+    }
   });
   const get=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id);};
   const document={
@@ -118,14 +120,26 @@ test('app boots without AI, executes the shared engine, and switching views pres
   const confused=vm.runInContext('snapshot()',ctx);
   assert.equal(confused.verboDesconhecido,'dançar');
   assert.equal(confused.replay.plan.length,0);
+  const doubtStart=vm.runInContext('duvida.inicio',ctx);
+  const sketchAt=ms=>{
+    curves.length=0;
+    frame(doubtStart+ms);
+    return curves.slice();
+  };
+  const firstSketch=sketchAt(10);
+  assert.ok(firstSketch.length>0);
+  assert.deepEqual(sketchAt(90),firstSketch);
+  assert.notDeepEqual(sketchAt(135),firstSketch);
   get('viewMode').events.click();
   assert.match(get('plan').innerHTML,/<s>dançar<\/s> \?/);
+  assert.ok(sketchAt(260).length>0);
   for(let n=0;n<=60;n++)frame(performance.now()+n*1000/60);
   assert.deepEqual(vm.runInContext('snapshot().corpo',ctx),confused.corpo);
   get('viewMode').events.click();
   get('reset').events.click();
   assert.doesNotMatch(get('plan').innerHTML,/dançar/);
   assert.equal(get('unknownVerbStatus').textContent,'');
+  assert.deepEqual(sketchAt(1500),[]);
   // A queued vague movement gets its limit only when the engine starts it.
   get('frase').value='Corre 8 passos, anda e pula';
   await get('run').events.click();
