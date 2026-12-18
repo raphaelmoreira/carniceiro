@@ -106,7 +106,7 @@
     background:var(--hud);border-top:1px solid var(--line);
   }
   .hud b{font-weight:500;color:var(--ink)}
-  .hud .verdict{margin-left:auto;font-weight:600}
+  .hud .verdict{margin-left:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
   .verdict.win{color:var(--trace)}
   .verdict.lose{color:var(--alert)}
 
@@ -221,15 +221,14 @@
   body[data-mode="player"] ol.plan li .st{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
   body[data-mode="player"] ol.plan li.done{opacity:.75}
   .level-goal{font-size:15px;margin:0 0 12px}
-  .player-status{min-height:24px;font-size:15px;text-align:center;color:var(--trace);margin:14px 0 0}
   .player-help{font-size:12px;color:var(--muted);margin:8px 0}
   .voice-notice{font-size:11px;color:var(--muted);margin:4px 0}
   .player-help button{margin-top:6px}
   @media(min-width:861px) and (max-height:800px){
     body[data-mode="player"] .wrap{padding-block:12px}
     body[data-mode="player"] .stage canvas{
-      min-height:min(500px,36vw,max(200px,100dvh - 200px));
-      max-height:max(200px,100dvh - 200px);
+      min-height:min(530px,36vw,max(200px,100dvh - 180px));
+      max-height:max(200px,100dvh - 180px);
     }
   }
   @media(max-width:600px){
@@ -364,10 +363,9 @@
           <div>t <b id="hT">0.0</b>s</div>
           <div>tentativa <b id="hTentativa">0</b></div>
           <div title="Distância estimada até B ao fim da tentativa">até B (passos) <b id="hFaltam">—</b></div>
-          <div class="verdict" id="hVerdict"></div>
+          <div class="verdict" id="hVerdict" role="status" aria-live="polite"></div>
         </div>
       </div>
-      <p id="playerStatus" class="player-status" role="status" aria-live="polite"></p>
     </div>
 
     <section class="phase-prompt">
@@ -375,7 +373,6 @@
         <span id="contaPal" class="palavras">—</span></label>
       <textarea maxlength="1000" id="frase" spellcheck="false" placeholder="Qual é o seu plano para chegar ao outro lado?"></textarea>
       <p class="player-help prompt-help">Use correr, andar, pular, parar ou rastejar. Diga quantos passos ou braçadas, a força do pulo e até onde ir. <button id="example" class="ghost mini blueprint-only">Usar exemplo da fase</button></p>
-      <p id="inputFeedback" class="erro" role="alert"></p>
       <p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"></p>
       <p class="voice-notice">Ao usar Falar, seu navegador pode enviar o áudio ao serviço de reconhecimento dele quando não houver voz local. Digitar não envia áudio.</p>
       <div class="voz" id="voz" role="status" aria-live="polite"></div>

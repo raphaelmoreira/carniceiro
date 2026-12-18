@@ -454,15 +454,21 @@ function tick(now){
   $('hFaltam').textContent=verdict && !compiling && chegada
     ? chegou ? 0 : Math.ceil(Math.max(0,chegada.x0-P.pelvis.x)/AVG_STEP_LENGTH)
     : '—';
-  $('hVerdict').textContent=verdict;
-  $('hVerdict').className='verdict '+(chegou?'win':verdict?'lose':'');
-  $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':
-    duvida || FASES[faseAtual].tutorial?'':'Escreva sua ordem e veja o que acontece.');
+  const status = $('hVerdict');
+  const mensagem = compiling ? 'Interpretando sua ordem…'
+    : erroOrdem || verdict || (running ? 'O boneco está tentando…'
+      : duvida || FASES[faseAtual].tutorial ? '' : 'Escreva sua ordem e veja o que acontece.');
+  if(status.textContent !== mensagem){
+    status.textContent=mensagem;
+    status.title=mensagem;
+  }
+  status.className='verdict '+(compiling ? '' : erroOrdem ? 'lose' : chegou ? 'win' : verdict ? 'lose' : '');
   renderPlan();
   requestAnimationFrame(tick);
 }
 let lastDescartes = [], lastFonte = '—', lastFrase = '';
 let duvida = null;
+let erroOrdem = '';
 
 // A mesma ação aceita pelo motor, sem a notação de diagnóstico.
 function playerAction(a){
@@ -560,7 +566,6 @@ function carregarFase(i){
     parseVerboDesconhecido,inferirVerboDesconhecido}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
-  $('inputFeedback').textContent='';
   renderPlan();
   pintaPalavras();
   if(modelStatus === 'available') preAquecer();
@@ -568,6 +573,7 @@ function carregarFase(i){
 
 function syncState(){ ({P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos}=simulation.state()); }
 function resetLevel(plan=[],frase='',verboDesconhecido){
+  erroOrdem='';
   lastFrase=frase;
   duvida=verboDesconhecido === undefined ? null : {verbo:verboDesconhecido,inicio:performance.now()};
   $('unknownVerbStatus').textContent=duvida
@@ -580,6 +586,7 @@ $('run').addEventListener('click',async()=>{
   const frase=$('frase').value.trim();
   if(compiling || !frase || !pintaPalavras()) return;
   tentativa++;
+  erroOrdem='';
   const id=++requestId,level=faseAtual;
   compiling=true;$('run').disabled=true;$('run').textContent='Interpretando…';
   $('cancelar').style.display='';
@@ -589,10 +596,9 @@ $('run').addEventListener('click',async()=>{
     if(id!==requestId || level!==faseAtual) return;
     lastDescartes=result.descartes;lastFonte=result.fonte;
     resetLevel(result.plano,frase,result.verboDesconhecido);
-    $('inputFeedback').textContent='';
     renderPlan();
   }catch(e){
-    if(id===requestId && e.name!=='AbortError') $('inputFeedback').textContent=String(e.message||e);
+    if(id===requestId && e.name!=='AbortError') erroOrdem=String(e.message||e);
   }finally{
     if(id===requestId){compiling=false;$('cancelar').style.display='none';$('run').textContent='Executar';pintaPalavras();}
   }
