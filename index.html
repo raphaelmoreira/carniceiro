@@ -97,7 +97,7 @@
 
   /* stage */
   .stage{position:relative;border:1px solid var(--rule);background:var(--stage);overflow:hidden}
-  canvas{display:block;width:100%;height:auto}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:1800 / 680}
   .hud{
     display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;
     padding:6px 10px;
@@ -227,8 +227,7 @@
   @media(min-width:861px) and (max-height:800px){
     body[data-mode="player"] .wrap{padding-block:12px}
     body[data-mode="player"] .stage canvas{
-      width:min(100%,calc(max(200px,100dvh - 440px) * 1800 / 680));
-      margin-inline:auto;
+      max-height:max(200px,100dvh - 440px);
     }
   }
   @media(max-width:600px){

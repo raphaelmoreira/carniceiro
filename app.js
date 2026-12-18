@@ -282,29 +282,35 @@ function drawQuestionMark(head, elapsedMs){
 
 let camX = 0;
 function draw(now){
+  const {width,height} = cv.getBoundingClientRect();
+  const sceneWidth = width || W;
+  const renderWidth = Math.max(W,Math.round(H*sceneWidth/(height || H)));
+  if(cv.width !== renderWidth) cv.width = renderWidth;
   g.setTransform(1,0,0,1,0,0);
-  g.clearRect(0,0,W,H);
+  g.clearRect(0,0,renderWidth,H);
   g.scale(S,S);
-  const w = W/S, h = H/S;
+  const w = renderWidth/S, h = H/S;
   // câmera só entra em ação se ele passar da borda: sem isso, qualquer excesso
   // vira tela vazia e não dá para ver o que aconteceu
-  const alvoCam = FASES[faseAtual].cameraFixa ? 0 : Math.max(0, P.pelvis.x/S - w*0.7);
+  const fixa = FASES[faseAtual].cameraFixa;
+  const alvoCam = fixa ? 0 : Math.max(0, P.pelvis.x/S - w*0.7);
   camX += (alvoCam - camX) * 0.12;
-  g.translate(-camX, 0);
+  const left = fixa ? (W-renderWidth)/(2*S) : camX;
+  const right = left+w;
+  g.translate(-left, 0);
 
   // papel milimetrado
   g.strokeStyle = col('--grid'); g.lineWidth = .5;
   g.beginPath();
-  const x0g = Math.floor(camX/20)*20, x1g = camX + w;
-  for(let x=x0g;x<=x1g;x+=20){ g.moveTo(x,0); g.lineTo(x,h); }
-  for(let y=0;y<=h;y+=20){ g.moveTo(camX,y); g.lineTo(x1g,y); }
+  const x0g = Math.floor(left/20)*20;
+  for(let x=x0g;x<=right;x+=20){ g.moveTo(x,0); g.lineTo(x,h); }
+  for(let y=0;y<=h;y+=20){ g.moveTo(left,y); g.lineTo(right,y); }
   g.stroke();
 
   const G2 = GROUND/S;
 
   // zonas nomeadas
-  const sceneWidth = $('cv').clientWidth || W;
-  const labelSize = blueprint ? 9 : Math.max(9, 11*W/sceneWidth/S);
+  const labelSize = blueprint ? 9 : Math.max(9, 11*renderWidth/sceneWidth/S);
   g.font = labelSize+'px "IBM Plex Mono", monospace';
   const tutorial = FASES[faseAtual].tutorial;
   if(tutorial){
@@ -318,7 +324,7 @@ function draw(now){
     g.fillStyle = col('--trace');
     const label = tutorial && n==='chegada' ? 'B · chegada' : n;
     const labelWidth = g.measureText(label)?.width || 0;
-    g.fillText(label, Math.max(camX+2, Math.min(z.x0/S+2, camX+w-labelWidth-3)), G2-60);
+    g.fillText(label, Math.max(left+2, Math.min(z.x0/S+2, right-labelWidth-3)), G2-60);
   }
 
   // solo com o vão do buraco
@@ -326,9 +332,9 @@ function draw(now){
   const vaos = OBSTACULOS.filter(o=>o.tipo==='vao').slice().sort((a,b)=>a.x0-b.x0);
   g.strokeStyle = col('--rule'); g.lineWidth = 1.6;
   g.beginPath();
-  let cur = 0;
+  let cur = Math.min(0,left);
   for(const o of vaos){ g.moveTo(cur, G2); g.lineTo(o.x0/S, G2); cur = o.x1/S; }
-  g.moveTo(cur, G2); g.lineTo(camX + w, G2);
+  g.moveTo(cur, G2); g.lineTo(right, G2);
   g.stroke();
 
   // paredes e espinhos de cada vão
@@ -368,7 +374,7 @@ function draw(now){
   // Dois traços de lápis à mão livre, presos ao percurso (não ao frame).
   // A distância mantém o rabisco estável mesmo quando o boneco para.
   if(trace.length>1){
-    const nib = blueprint ? 1 : Math.max(1, W/sceneWidth/S);
+    const nib = blueprint ? 1 : Math.max(1, renderWidth/sceneWidth/S);
     g.save();
     g.strokeStyle = col('--trail');
     g.lineCap = 'round'; g.lineJoin = 'round';

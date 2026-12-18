@@ -46,7 +46,7 @@ test('the plan follows the stage and precedes the prompt in the shared phase lay
   assert.match(page,/grid-template-areas:"scene plan" "prompt plan"/);
   assert.match(page,/grid-template-columns:minmax\(0,7fr\) minmax\(0,3fr\)/);
   assert.match(page,/grid-template-areas:"scene" "plan" "prompt"/);
-  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*width:min\(100%,calc\(max\(200px,100dvh - 440px\) \* 1800 \/ 680\)\)/);
+  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*max-height:max\(200px,100dvh - 440px\)/);
 });
 
 test('the shared HUD follows the canvas in normal flow in both modes',()=>{
@@ -59,14 +59,17 @@ test('the shared HUD follows the canvas in normal flow in both modes',()=>{
 
 // Exercise app wiring without a real browser, audio service or model.
 test('app boots without AI, executes the shared engine, and switching views preserves the attempt',async()=>{
-  const elements=new Map(),frames=[],curves=[];
+  const elements=new Map(),frames=[],curves=[],lines=[];
   const make=()=>({
     value:'',textContent:'',innerHTML:'',dataset:{},style:{},className:'',disabled:false,checked:false,
     events:{},classList:{add(){},remove(){},toggle(){}},
     addEventListener(name,callback){this.events[name]=callback;},
     setAttribute(){},appendChild(){},
+    getBoundingClientRect(){return {width:1056,height:301};},
     getContext(){
-      return new Proxy({quadraticCurveTo:(...points)=>curves.push(points)},{get:(ctx,key)=>ctx[key] ?? (()=>{})});
+      const record=(method)=>(...points)=>lines.push([method,...points]);
+      return new Proxy({quadraticCurveTo:(...points)=>curves.push(points),
+        moveTo:record('move'),lineTo:record('line')},{get:(ctx,key)=>ctx[key] ?? (()=>{})});
     }
   });
   const get=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id);};
@@ -98,6 +101,10 @@ test('app boots without AI, executes the shared engine, and switching views pres
   const frame=frames.shift();
   const telemetry=()=>['hPassos','hBracadas','hAcao','hT'].map(id=>get(id).textContent);
   frame(0);
+  const wideWidth=Math.round(680*1056/301), extra=(wideWidth-levels.FRAME_WIDTH)/4;
+  assert.equal(get('cv').width,wideWidth);
+  assert.ok(lines.some(([method,x,y],i)=>method==='move' && x===-extra && y===levels.GROUND/2 &&
+    lines[i+1]?.[0]==='line' && lines[i+1][1]===levels.FRAME_WIDTH/2+extra && lines[i+1][2]===y));
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
   assert.equal(get('hTentativa').textContent,0);
   assert.equal(get('hFaltam').textContent,'—');
