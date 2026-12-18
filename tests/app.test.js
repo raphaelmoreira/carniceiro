@@ -59,16 +59,18 @@ test('unknown verb announcements use a visually hidden live region',()=>{
 
 test('the prompt and then the plan share the right column and follow the stage on narrow screens',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?<\/p>\s*<\/div>\s*<section class="phase-prompt">[\s\S]*?<\/section>\s*<section aria-labelledby="planTitle">/);
+  assert.match(page,/<div class="phase-layout">\s*<div class="phase-scene">\s*<div class="stage">[\s\S]*?id="hVerdict"[^>]*><\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*<section class="phase-prompt">[\s\S]*?<\/section>\s*<section aria-labelledby="planTitle">/);
   assert.match(page,/grid-template-areas:"scene prompt" "scene plan"/);
   assert.match(page,/grid-template-columns:minmax\(0,7fr\) minmax\(0,3fr\)/);
   assert.match(page,/grid-template-areas:"scene" "prompt" "plan"/);
-  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*max-height:max\(200px,100dvh - 200px\)/);
+  assert.match(page,/@media\(min-width:861px\) and \(max-height:800px\)\{[\s\S]*?\.stage canvas\{[^}]*max-height:max\(200px,100dvh - 180px\)/);
 });
 
 test('the shared HUD follows the canvas in normal flow in both modes',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<\/canvas>\s*<div class="hud">/);
+  assert.match(page,/id="hVerdict" role="status" aria-live="polite"/);
+  assert.doesNotMatch(page,/id="playerStatus"/);
   const hudRules=[...page.matchAll(/\.hud\s*\{([^}]+)\}/g)];
   assert.ok(hudRules.length>0);
   for(const [,rule] of hudRules) assert.doesNotMatch(rule,/\bposition\s*:\s*(absolute|fixed)\b/);
@@ -132,7 +134,7 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.deepEqual(telemetry(),['0',0,'—','0.0']);
   assert.equal(get('hTentativa').textContent,0);
   assert.equal(get('hFaltam').textContent,'—');
-  assert.equal(get('playerStatus').textContent,'');
+  assert.equal(get('hVerdict').textContent,'');
   get('frase').value='corre';
   await get('run').events.click();
   for(let n=0;n<=90;n++)frame(n*1000/60);
@@ -140,12 +142,19 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.equal(get('hFaltam').textContent,
     Math.ceil((levels.FASES[0].zones.chegada.x0-vm.runInContext('P.pelvis.x',ctx))/engine.AVG_STEP_LENGTH));
   assert.ok(get('hFaltam').textContent>0);
+  assert.equal(get('hVerdict').textContent,'plano acabou fora da chegada');
+  assert.equal(get('hVerdict').title,get('hVerdict').textContent);
   get('reset').events.click();
   frame(0);
   assert.equal(get('hTentativa').textContent,1);
   assert.equal(get('hFaltam').textContent,'—');
   get('frase').value='Corre até B';
-  await get('run').events.click();
+  const execution=get('run').events.click();
+  frame(0);
+  assert.equal(get('hVerdict').textContent,'Interpretando sua ordem…');
+  await execution;
+  frame(0);
+  assert.equal(get('hVerdict').textContent,'O boneco está tentando…');
   for(let n=0;n<=400;n++)frame(n*1000/60);
   assert.match(get('hVerdict').textContent,/^chegou/);
   assert.equal(get('hTentativa').textContent,2);
@@ -156,6 +165,7 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.equal(get('hTentativa').textContent,0);
   assert.equal(vm.runInContext('simulation.levelId',ctx),'piloto');
   assert.equal(document.body.dataset.tutorial,'false');
+  assert.equal(get('hVerdict').textContent,'Escreva sua ordem e veja o que acontece.');
   get('frase').value=levels.FASES[1].example;
   get('frase').events.input();
   await get('run').events.click();
@@ -192,9 +202,10 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.equal(document.body.dataset.mode,'player');
   get('frase').value='vai dançando sem parar';
   await get('run').events.click();
-  assert.equal(get('inputFeedback').textContent,'');
+  frame(0);
+  assert.equal(get('hVerdict').textContent,'');
   assert.equal(get('unknownVerbStatus').textContent,'Ele não conhece o verbo dançar.');
-  assert.doesNotMatch(get('inputFeedback').textContent,/8 passos/);
+  assert.doesNotMatch(get('hVerdict').textContent,/8 passos/);
   assert.match(get('plan').innerHTML,/<s>dançar<\/s> \?/);
   const confused=vm.runInContext('snapshot()',ctx);
   assert.equal(confused.verboDesconhecido,'dançar');
@@ -218,6 +229,26 @@ test('app boots without AI, executes the shared engine, and switching views pres
   get('reset').events.click();
   assert.doesNotMatch(get('plan').innerHTML,/dançar/);
   assert.equal(get('unknownVerbStatus').textContent,'');
+  get('frase').value='x'.repeat(1001);
+  await get('run').events.click();
+  frame(0);
+  assert.equal(get('hVerdict').textContent,'A ordem pode ter até 1000 caracteres');
+  const status=get('hVerdict'), announcements=[];
+  let statusText=status.textContent;
+  Object.defineProperty(status,'textContent',{
+    get:()=>statusText,
+    set:text=>{ statusText=text; announcements.push(text); }
+  });
+  get('frase').value='Corra 61 passos';
+  for(let n=0;n<2;n++){
+    await get('run').events.click();
+    frame(0);
+    frame(0);
+  }
+  assert.deepEqual(announcements,Array(2).fill('Contagens podem ter até 60 unidades'));
+  get('reset').events.click();
+  frame(0);
+  assert.equal(get('hVerdict').textContent,'Escreva sua ordem e veja o que acontece.');
   assert.deepEqual(sketchAt(1500),[]);
   // A queued vague movement gets its limit only when the engine starts it.
   get('frase').value='Corre 8 passos, anda e pula';
