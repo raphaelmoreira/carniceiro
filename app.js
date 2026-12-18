@@ -6,7 +6,8 @@ const W=1800,H=680,S=2;
 const $=id=>document.getElementById(id);
 let faseAtual=0,OBSTACULOS=FASES[0].obstaculos,ZONES=FASES[0].zones,MANIFEST=Object.keys(ZONES),ORCAMENTO=wordBudget(FASES[0]);
 let planTools=createPlanTools(MANIFEST,FASES[0]);
-let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools;
+let {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,
+  parseVerboDesconhecido,inferirVerboDesconhecido}=planTools;
 let ultimoErroModelo=null,ultimaLatencia=null,ultimoContexto=null,ultimaVoz=null;
 const latencias=[];
 let simulation=createSimulation(FASES[0]),P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos;
@@ -176,16 +177,21 @@ async function compileWithModel(frase, base){
   const ch = chaveCache(frase);
   if(cachePlano.has(ch)){
     ultimaLatencia = 0;
-    return {plano:cachePlano.get(ch).map(a=>({...a})),emCache:true};
+    const result=cachePlano.get(ch);
+    return {...result,plano:result.plano.map(a=>({...a})),emCache:true};
   }
   const r = await compileWithModelReal(frase);
   if(!r) return null;
   try{
+    if(r.verboDesconhecido){
+      cachePlano.set(ch,r);
+      return {...r,emCache:false};
+    }
     const verbosBase=new Set(base.plano.map(a=>a.verbo));
-    if(verbosBase.size && !r.some(a=>verbosBase.has(a.verbo)))
+    if(verbosBase.size && !r.plano.some(a=>verbosBase.has(a.verbo)))
       throw Error('a resposta da IA não corresponde aos movimentos da ordem');
-    const accepted=normalizePlan(reconciliarPlano(r,frase,base));
-    cachePlano.set(ch,accepted.map(a=>({...a})));
+    const accepted=normalizePlan(reconciliarPlano(r.plano,frase,base));
+    cachePlano.set(ch,{plano:accepted.map(a=>({...a}))});
     return {plano:accepted,emCache:false};
   }catch(e){
     ultimoErroModelo=String(e.message||e);
@@ -206,10 +212,11 @@ async function compileWithModelReal(frase){
     const opts={signal:aborter.signal,...($('usarSchema').checked?{responseConstraint:schemaFor(MANIFEST)}:{})};
     const out=await bounded(ses.prompt(frase,opts),aborter.signal);
     if(generation!==modelGeneration) throw new DOMException('Fase alterada','AbortError');
+    const verboDesconhecido=parseVerboDesconhecido(out);
     const arr=parsePlano(out);
-    if(!arr?.length) throw Error('a resposta não continha um plano de ações válido');
+    if(!verboDesconhecido && !arr?.length) throw Error('a resposta não continha um plano de ações válido');
     ultimoContexto={usado:ses.contextUsage,total:ses.contextWindow};
-    return arr.map(daIA);
+    return verboDesconhecido ? {plano:[],verboDesconhecido} : {plano:arr.map(daIA)};
   }catch(e){
     if(e.name==='AbortError') throw e;
     ultimoErroModelo=String(e.message||e).slice(0,160);
@@ -231,14 +238,14 @@ async function compile(frase){
   const modo = document.querySelector('input[name=motor]:checked').value;
   if(modo === 'auto'){
     const via = await compileWithModel(frase,base);
-    if(via) return {plano:via.plano, descartes,
+    if(via) return {plano:via.plano, verboDesconhecido:via.verboDesconhecido, descartes,
       fonte:`${nomeModelo()} · ${via.emCache ? 'cache' : (ultimaLatencia/1000).toFixed(1)+'s'}${$('usarSchema').checked ? ' · schema' : ''} (chamada ${latencias.length})`};
   }
   if(plano.length) return {plano:normalizePlan(casarContagens(plano,frase,false)), descartes,
     fonte: modo === 'parser' ? 'determinístico (escolhido)'
          : ultimoErroModelo ? 'determinístico (IA falhou)'
          : 'determinístico (sem IA)'};
-  return {plano:[], descartes, fonte:'nenhuma'};
+  return {plano:[], verboDesconhecido:inferirVerboDesconhecido(frase), descartes, fonte:'nenhuma'};
 }
 
 
@@ -247,7 +254,7 @@ const css = getComputedStyle(document.body);
 const col = n => css.getPropertyValue(n).trim();
 
 let camX = 0;
-function draw(){
+function draw(now){
   g.setTransform(1,0,0,1,0,0);
   g.clearRect(0,0,W,H);
   g.scale(S,S);
@@ -364,9 +371,15 @@ function draw(){
   g.strokeStyle = morto ? col('--alert') : col('--ink'); g.lineWidth = 2.6;
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath();
+  const shrug = duvida && Math.sin(Math.min(1,Math.max(0,(now-duvida.inicio)/420))*Math.PI/2);
+  const joints = !duvida ? P : {...P,
+    elbowL:{x:P.elbowL.x-9*shrug,y:P.elbowL.y-10*shrug},
+    elbowR:{x:P.elbowR.x+9*shrug,y:P.elbowR.y-10*shrug},
+    handL:{x:P.handL.x-17*shrug,y:P.handL.y-34*shrug},
+    handR:{x:P.handR.x+17*shrug,y:P.handR.y-34*shrug}};
   for(const [a,b] of OSSOS){
     if(a==='head') continue;
-    g.moveTo(P[a].x/S, P[a].y/S); g.lineTo(P[b].x/S, P[b].y/S);
+    g.moveTo(joints[a].x/S, joints[a].y/S); g.lineTo(joints[b].x/S, joints[b].y/S);
   }
   g.stroke();
   g.beginPath();
@@ -389,7 +402,7 @@ const clock=createClock(()=>{simulation.step();syncState();});
 document.addEventListener('visibilitychange',()=>clock.reset());
 function tick(now){
   clock.advance(now,document.hidden);
-  draw();
+  draw(now);
   const a=runner && !runner.done ? runner.plano[runner.i] : null;
   if(a?.ate_tipo==='passos') hudPassos=ev.passo+'/'+a.ate_quantidade;
   $('hPassos').textContent=hudPassos;
@@ -399,11 +412,12 @@ function tick(now){
   $('hVerdict').textContent=verdict;
   $('hVerdict').className='verdict '+(verdict.startsWith('chegou')?'win':verdict?'lose':'');
   $('playerStatus').textContent=verdict || (compiling?'Interpretando sua ordem…':running?'O boneco está tentando…':
-    FASES[faseAtual].tutorial?'':'Escreva sua ordem e veja o que acontece.');
+    duvida || FASES[faseAtual].tutorial?'':'Escreva sua ordem e veja o que acontece.');
   renderPlan();
   requestAnimationFrame(tick);
 }
 let lastDescartes = [], lastFonte = '—', lastFrase = '';
+let duvida = null;
 
 // A mesma ação aceita pelo motor, sem a notação de diagnóstico.
 function playerAction(a){
@@ -426,6 +440,17 @@ function playerAction(a){
 
 function renderPlan(){
   const ol = $('plan');
+  if(duvida){
+    const key=JSON.stringify([duvida.verbo,lastFonte]);
+    if(key===lastPlanKey) return;
+    lastPlanKey=key;
+    ol.innerHTML='<li><span class="n">—</span><span class="body">'+
+      (duvida.verbo ? '<s>'+escapeHTML(duvida.verbo)+'</s> ' : '')+'?</span></li>';
+    $('src').textContent=lastFonte;
+    $('erro').textContent='';
+    $('discard').textContent='';
+    return;
+  }
   if(!runner) lastPlanKey='';
   if(!runner || !runner.plano.length){
     const empty = FASES[faseAtual].tutorial && !blueprint ? 'Nenhum plano ainda.' : 'Nenhum plano ainda. Escreva uma instrução e execute.';
@@ -485,7 +510,8 @@ function carregarFase(i){
   cachePlano.clear();          // manifesto mudou: plano velho não vale mais
   invalidateCompilation();
   planTools=createPlanTools(MANIFEST,fase);
-  ({acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA}=planTools);
+  ({acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,
+    parseVerboDesconhecido,inferirVerboDesconhecido}=planTools);
   runner = null; lastFonte = '—'; lastDescartes = [];
   resetLevel();
   $('inputFeedback').textContent='';
@@ -495,8 +521,9 @@ function carregarFase(i){
 }
 
 function syncState(){ ({P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos}=simulation.state()); }
-function resetLevel(plan=[],frase=''){
+function resetLevel(plan=[],frase='',verboDesconhecido){
   lastFrase=frase;
+  duvida=verboDesconhecido === undefined ? null : {verbo:verboDesconhecido,inicio:performance.now()};
   simulation=createSimulation(FASES[faseAtual],plan); syncState(); camX=0; clock.reset();
 }
 
@@ -510,10 +537,8 @@ $('run').addEventListener('click',async()=>{
     const result=await compile(frase);
     if(id!==requestId || level!==faseAtual) return;
     lastDescartes=result.descartes;lastFonte=result.fonte;
-    resetLevel(result.plano,frase);
-    if(!result.plano.length) $('inputFeedback').textContent=FASES[level].tutorial && !blueprint ? 'Não entendi a ordem.' :
-      'Não entendi a ordem. Use verbos como correr, andar ou pular e diga quando trocar de movimento.';
-    else $('inputFeedback').textContent='';
+    resetLevel(result.plano,frase,result.verboDesconhecido);
+    $('inputFeedback').textContent='';
     renderPlan();
   }catch(e){
     if(id===requestId && e.name!=='AbortError') $('inputFeedback').textContent=String(e.message||e);
@@ -804,6 +829,7 @@ function snapshot(){
     build: 81,
     replay: {engineVersion:ENGINE_VERSION, levelId:FASES[faseAtual].id, levelVersion:FASES[faseAtual].version, plan:simulation.acceptedPlan},
     frase: lastFrase,
+    verboDesconhecido: duvida?.verbo,
     fonte: lastFonte,
     palavras: contaPalavras(lastFrase) + '/' + ORCAMENTO,
     orcamento: {fase: FASES[faseAtual].nome, folga: FASES[faseAtual].folga,

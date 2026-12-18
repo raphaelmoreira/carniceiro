@@ -104,10 +104,21 @@ test('app boots without AI, executes the shared engine, and switching views pres
   assert.equal(get('src').textContent,'—');
   assert.equal(get('erro').textContent,'');
   assert.equal(document.body.dataset.mode,'player');
-  get('frase').value='abacaxi';
+  get('frase').value='vai dançando sem parar';
   await get('run').events.click();
-  assert.match(get('inputFeedback').textContent,/Não entendi/);
+  assert.equal(get('inputFeedback').textContent,'');
   assert.doesNotMatch(get('inputFeedback').textContent,/8 passos/);
+  assert.match(get('plan').innerHTML,/<s>dançar<\/s> \?/);
+  const confused=vm.runInContext('snapshot()',ctx);
+  assert.equal(confused.verboDesconhecido,'dançar');
+  assert.equal(confused.replay.plan.length,0);
+  get('viewMode').events.click();
+  assert.match(get('plan').innerHTML,/<s>dançar<\/s> \?/);
+  for(let n=0;n<=60;n++)frame(performance.now()+n*1000/60);
+  assert.deepEqual(vm.runInContext('snapshot().corpo',ctx),confused.corpo);
+  get('viewMode').events.click();
+  get('reset').events.click();
+  assert.doesNotMatch(get('plan').innerHTML,/dançar/);
   // A queued vague movement gets its limit only when the engine starts it.
   get('frase').value='Corre 8 passos, anda e pula';
   await get('run').events.click();
