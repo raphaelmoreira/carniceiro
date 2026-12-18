@@ -32,6 +32,14 @@ test('deterministic fallback skips supported and negated movements',()=>{
   }
 });
 
+test('deterministic fallback retains ir when it is the only movement',()=>{
+  for(const phrase of ['Ir!','Vai!','Vá até B','Por favor, ir']){
+    const result=t.compileDeterministic(phrase);
+    assert.deepEqual(result.plano,[],phrase);
+    assert.equal(result.verboDesconhecido,'ir',phrase);
+  }
+});
+
 test('DSL T1–T3 and Brazilian Portuguese variants compile without AI',()=>{
   const cases=[
     ['Sai correndo e na quarta passada pula alto e dá uma cambalhota',['correr','pular','cambalhota']],

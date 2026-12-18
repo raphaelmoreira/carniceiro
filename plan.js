@@ -424,8 +424,9 @@ function parseVerboDesconhecido(txt){
 
 function inferirVerboDesconhecido(frase){
   for(const trecho of frase.toLowerCase().normalize('NFC').split(RE_NEGATION_CLAUSE_BREAK)){
-    const t=trecho.replace(/^(?:[\s!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|vai|vá|ir|você|boneco|se)(?!\p{L}))+[\s!.?]*/u,'');
-    const verbo=t.match(/^[\s!.?]*(\p{L}+)/u)?.[1];
+    const t=trecho.replace(/^(?:[\s!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|você|boneco|se)(?!\p{L}))+[\s!.?]*/u,'');
+    const movimento=t.match(/^[\s!.?]*(?:ir|vai|vá)(?!\p{L})(?:\s+(?:se\s+)?(?!por\b)(\p{L}+(?:ando|endo|indo|ar|er|ir|or))(?!\p{L}))?/u);
+    const verbo=movimento ? movimento[1] ?? 'ir' : t.match(/^[\s!.?]*(\p{L}+)/u)?.[1];
     if(!verbo) continue;
     const normalizado=norm(verbo);
     if(/^(?:nao|sem|nem|nunca)$/.test(normalizado) || PADROES_VERBO.some(([re])=>re.test(normalizado))) continue;
