@@ -77,9 +77,9 @@
   .conta.ok{border-color:var(--trace);color:var(--trace);font-weight:500}
 
   .backdrop{position:fixed;inset:0;background:rgba(20,23,19,.45);z-index:40;
-    display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow:auto}
+    display:none;align-items:flex-start;justify-content:center;padding:24px 20px;overflow:auto}
   .backdrop.on{display:flex}
-  .modal{background:var(--paper);border:1px solid var(--rule);max-width:640px;width:100%;
+  .modal{background:var(--paper);border:1px solid var(--rule);max-width:800px;width:100%;
     min-width:0;overflow-wrap:anywhere;padding:22px 24px 24px}
   .modal h2{font-size:15px;font-weight:600;margin:0 0 4px}
   .modal .lead{color:var(--muted);font-size:13px;margin:0 0 16px}
@@ -307,8 +307,11 @@
       </ol>
 
       <h3>Microsoft Edge</h3>
-      <p class="lead">No Edge 158+ para computador, habilite <b>Prompt API</b> em <code>edge://flags</code> e reinicie o navegador.
-        Confira <b>Configurações → Copilot e IA → IA no dispositivo</b> ou <code>edge://on-device-internals</code>.</p>
+      <ol class="lead">
+        <li>A Prompt API ainda é experimental. Para testar no seu computador, use Edge 158+ e abra <code>edge://flags</code>. Busque <b>Prompt API</b>, selecione <b>Enabled</b> e reinicie o Edge.</li>
+        <li>Confira <b>Configurações → Copilot e IA → IA no dispositivo</b> e <code>edge://on-device-internals</code>. O suporte depende também do sistema, GPU, espaço em disco e políticas do navegador.</li>
+        <li>Habilitar essa flag vale só para seu navegador.</li>
+      </ol>
 
       <h3>Ativar a IA local</h3>
       <p class="lead">Abra o jogo diretamente por HTTPS ou localhost e clique em <b>Baixar modelo</b> se o botão estiver disponível.

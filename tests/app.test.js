@@ -40,6 +40,7 @@ test('Como jogar labels the help dialog and starts with the local AI description
   assert.match(page,/<button id="ajuda"[^>]*>Como jogar<\/button>/);
   assert.match(page,/<h2 id="mtit">Como jogar<\/h2>\s*<h3>IA local \(suporte a Chrome ou Edge\)<\/h3>\s*<p class="lead">O modelo roda no seu navegador local\. Gemini Nano no Chrome e o modelo fornecido pela Microsoft no Edge\.<\/p>/);
   assert.match(page,/<h3>Chrome<\/h3>\s*<ol class="lead">\s*<li>Use Chrome desktop atualizado \(Prompt API disponível na versão 148 ou superior\)\. Android e iOS não oferecem este modelo local\.<\/li>\s*<li>Confira em <code>chrome:\/\/on-device-internals<\/code> os estados e registros do modelo\.<\/li>\s*<li>O Chrome exige 22 GB livres no disco e GPU com mais de 4 GB de VRAM, ou CPU com pelo menos 16 GB de RAM e 4 núcleos\. O download inicial precisa de conexão não limitada\.<\/li>\s*<\/ol>/);
+  assert.match(page,/<h3>Microsoft Edge<\/h3>\s*<ol class="lead">\s*<li>A Prompt API ainda é experimental\. Para testar no seu computador, use Edge 158\+ e abra <code>edge:\/\/flags<\/code>\. Busque <b>Prompt API<\/b>, selecione <b>Enabled<\/b> e reinicie o Edge\.<\/li>\s*<li>Confira <b>Configurações → Copilot e IA → IA no dispositivo<\/b> e <code>edge:\/\/on-device-internals<\/code>\. O suporte depende também do sistema, GPU, espaço em disco e políticas do navegador\.<\/li>\s*<li>Habilitar essa flag vale só para seu navegador\.<\/li>\s*<\/ol>/);
 });
 
 test('unknown verb announcements use a visually hidden live region',()=>{
