@@ -110,8 +110,16 @@
   .verdict.lose{color:var(--alert)}
 
   /* columns */
-  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
-  @media(max-width:860px){.cols{grid-template-columns:1fr}}
+  .phase-layout{
+    display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);grid-template-rows:auto 1fr;
+    grid-template-areas:"scene plan" "prompt plan";gap:20px;align-items:start;
+  }
+  .phase-scene{grid-area:scene}
+  .phase-layout > section[aria-labelledby="planTitle"]{grid-area:plan}
+  .phase-prompt{grid-area:prompt}
+  @media(max-width:860px){
+    .phase-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"scene" "plan" "prompt"}
+  }
 
   label.field{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
   .palavras{float:right;font-family:"IBM Plex Mono",monospace;font-size:12px;
@@ -203,7 +211,6 @@
   body[data-mode="player"][data-tutorial="true"] .prompt-help{display:none}
   body[data-mode="player"] .brand-logo{color:#fff}
   body[data-mode="player"] .wrap{padding-top:32px}
-  body[data-mode="player"] .cols{column-gap:28px}
   body[data-mode="player"] .planhead{min-height:24px;margin-bottom:6px}
   body[data-mode="player"] label.field{min-height:24px}
   body[data-mode="player"] .model{display:none}
@@ -339,22 +346,37 @@
   </div>
 
   <p id="levelGoal" class="level-goal"></p>
-  <div class="stage">
-    <canvas aria-label="Cena de One Prompt Man: evite os espinhos e chegue ao outro lado" id="cv" width="1800" height="680"></canvas>
-    <div class="hud">
-      <div>passos <b id="hPassos">0</b></div>
-      <div>braçadas <b id="hBracadas">0</b></div>
-      <div>ação <b id="hAcao">—</b></div>
-      <div>t <b id="hT">0.0</b>s</div>
-      <div>tentativa <b id="hTentativa">0</b></div>
-      <div title="Distância estimada até B ao fim da tentativa">até B (passos) <b id="hFaltam">—</b></div>
-      <div class="verdict" id="hVerdict"></div>
+  <div class="phase-layout">
+    <div class="phase-scene">
+      <div class="stage">
+        <canvas aria-label="Cena de One Prompt Man: evite os espinhos e chegue ao outro lado" id="cv" width="1800" height="680"></canvas>
+        <div class="hud">
+          <div>passos <b id="hPassos">0</b></div>
+          <div>braçadas <b id="hBracadas">0</b></div>
+          <div>ação <b id="hAcao">—</b></div>
+          <div>t <b id="hT">0.0</b>s</div>
+          <div>tentativa <b id="hTentativa">0</b></div>
+          <div title="Distância estimada até B ao fim da tentativa">até B (passos) <b id="hFaltam">—</b></div>
+          <div class="verdict" id="hVerdict"></div>
+        </div>
+      </div>
+      <p id="playerStatus" class="player-status" role="status" aria-live="polite"></p>
     </div>
-  </div>
 
-  <p id="playerStatus" class="player-status" role="status" aria-live="polite"></p>
-  <div class="cols">
-    <section>
+    <section aria-labelledby="planTitle">
+      <div class="planhead">
+        <h2 id="planTitle">O que ele entendeu</h2>
+        <div class="src blueprint-only" id="src">—</div>
+      </div>
+      <ol class="plan" id="plan"><li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li></ol>
+      <div class="erro blueprint-only" id="erro"></div>
+      <pre class="blueprint-only" id="bench" style="margin:12px 0 0;padding:10px;background:var(--panel);
+        border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
+        line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
+      <div class="discard blueprint-only" id="discard"></div>
+    </section>
+
+    <section class="phase-prompt">
       <label class="field" for="frase">Instrução do jogador
         <span id="contaPal" class="palavras">—</span></label>
       <textarea maxlength="1000" id="frase" spellcheck="false" placeholder="Qual é o seu plano para chegar ao outro lado?"></textarea>
@@ -385,19 +407,6 @@
         <button class="preset" data-t="Corre e na oitava passada pula alto. depois corre até a chegada"><span>T6 · VENCE o piloto · 12 palavras</span>Corre e na oitava passada pula alto. depois corre até a chegada</button>
         <button class="preset" data-t="Corre 8 passos, pula com força e corre até a chegada"><span>T7 · VENCE com contagem direta · 11 palavras</span>Corre 8 passos, pula com força e corre até a chegada</button>
       </div>
-    </section>
-
-    <section aria-labelledby="planTitle">
-      <div class="planhead">
-        <h2 id="planTitle">O que ele entendeu</h2>
-        <div class="src blueprint-only" id="src">—</div>
-      </div>
-      <ol class="plan" id="plan"><li class="empty" style="display:block">Nenhum plano ainda. Escreva uma instrução e execute.</li></ol>
-      <div class="erro blueprint-only" id="erro"></div>
-      <pre class="blueprint-only" id="bench" style="margin:12px 0 0;padding:10px;background:var(--panel);
-        border:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11.5px;
-        line-height:1.55;white-space:pre-wrap;color:var(--ink);display:none"></pre>
-      <div class="discard blueprint-only" id="discard"></div>
     </section>
   </div>
 
