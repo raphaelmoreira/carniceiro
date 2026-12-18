@@ -233,6 +233,19 @@ test('app boots without AI, executes the shared engine, and switching views pres
   await get('run').events.click();
   frame(0);
   assert.equal(get('hVerdict').textContent,'A ordem pode ter até 1000 caracteres');
+  const status=get('hVerdict'), announcements=[];
+  let statusText=status.textContent;
+  Object.defineProperty(status,'textContent',{
+    get:()=>statusText,
+    set:text=>{ statusText=text; announcements.push(text); }
+  });
+  get('frase').value='Corra 61 passos';
+  for(let n=0;n<2;n++){
+    await get('run').events.click();
+    frame(0);
+    frame(0);
+  }
+  assert.deepEqual(announcements,Array(2).fill('Contagens podem ter até 60 unidades'));
   get('reset').events.click();
   frame(0);
   assert.equal(get('hVerdict').textContent,'Escreva sua ordem e veja o que acontece.');

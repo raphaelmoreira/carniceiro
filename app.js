@@ -458,9 +458,10 @@ function tick(now){
   const mensagem = compiling ? 'Interpretando sua ordem…'
     : erroOrdem || verdict || (running ? 'O boneco está tentando…'
       : duvida || FASES[faseAtual].tutorial ? '' : 'Escreva sua ordem e veja o que acontece.');
-  if(status.textContent !== mensagem){
+  if(status.textContent !== mensagem || anunciarErroOrdem){
     status.textContent=mensagem;
     status.title=mensagem;
+    anunciarErroOrdem=false;
   }
   status.className='verdict '+(compiling ? '' : erroOrdem ? 'lose' : chegou ? 'win' : verdict ? 'lose' : '');
   renderPlan();
@@ -469,6 +470,7 @@ function tick(now){
 let lastDescartes = [], lastFonte = '—', lastFrase = '';
 let duvida = null;
 let erroOrdem = '';
+let anunciarErroOrdem = false;
 
 // A mesma ação aceita pelo motor, sem a notação de diagnóstico.
 function playerAction(a){
@@ -574,6 +576,7 @@ function carregarFase(i){
 function syncState(){ ({P,C,trace,ctrl,ev,runner,running,elapsed,verdict,morto,hudPassos}=simulation.state()); }
 function resetLevel(plan=[],frase='',verboDesconhecido){
   erroOrdem='';
+  anunciarErroOrdem=false;
   lastFrase=frase;
   duvida=verboDesconhecido === undefined ? null : {verbo:verboDesconhecido,inicio:performance.now()};
   $('unknownVerbStatus').textContent=duvida
@@ -587,6 +590,7 @@ $('run').addEventListener('click',async()=>{
   if(compiling || !frase || !pintaPalavras()) return;
   tentativa++;
   erroOrdem='';
+  anunciarErroOrdem=false;
   const id=++requestId,level=faseAtual;
   compiling=true;$('run').disabled=true;$('run').textContent='Interpretando…';
   $('cancelar').style.display='';
@@ -598,7 +602,10 @@ $('run').addEventListener('click',async()=>{
     resetLevel(result.plano,frase,result.verboDesconhecido);
     renderPlan();
   }catch(e){
-    if(id===requestId && e.name!=='AbortError') erroOrdem=String(e.message||e);
+    if(id===requestId && e.name!=='AbortError'){
+      erroOrdem=String(e.message||e);
+      anunciarErroOrdem=true;
+    }
   }finally{
     if(id===requestId){compiling=false;$('cancelar').style.display='none';$('run').textContent='Executar';pintaPalavras();}
   }
