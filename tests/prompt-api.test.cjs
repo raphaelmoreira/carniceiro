@@ -11,7 +11,7 @@ function section(start, end){
   return html.slice(a, b);
 }
 const shared = readFileSync(new URL('../plan.js', `file://${__filename}`),'utf8').replace(/^export /gm,'');
-const compiler = shared + '\nconst {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm}=createPlanTools(MANIFEST);\n' + section('let modelStatus', 'const cv =');
+const compiler = shared + '\nconst {acao,parse,parsePlano,normalizePlan,casarContagens,reconciliarPlano,expandirImpulsos,descAte,schemaFor,SYSTEM_BASE,daIA,norm,parseVerboDesconhecido,inferirVerboDesconhecido}=createPlanTools(MANIFEST);\n' + section('let modelStatus', 'const cv =');
 const controls = section("$('baixar').addEventListener", '// conta só palavras');
 
 function harness({api, edge = false, secure = true, policy, fastTimeout = false, manifest = ['chegada']} = {}){
@@ -254,6 +254,30 @@ test('malformed or invalid JSON is rejected and the full compiler falls back saf
   assert.equal(result.fonte, 'determinístico (IA falhou)');
   assert.equal(result.plano[0].ate_quantidade, 8);
   assert.match(h.ctx.ultimoErroModelo, /plano de ações válido/);
+});
+
+test('unknown model verbs stay out of the executable plan in either transport, including on cache hits',async()=>{
+  const cases=[
+    ['vai dançando sem parar','? dançar',false,'dançar'],
+    ['voa até B','? voar chegada',false,'voar'],
+    ['voa até B',JSON.stringify([{verbo:'desconhecido',desconhecido:'voar',
+      intensidade:'normal',equilibrio:'normal',ate_tipo:'sempre',ate_quantidade:0,ate_alvo:'nenhum'}]),true,'voar']
+  ];
+  for(const [phrase,response,schema,verb] of cases){
+    let calls=0;
+    const h=harness({api:{availability:async()=>'available',create:async()=>({
+      prompt:async()=>{calls++;return response;},destroy(){}
+    })}});
+    h.$('usarSchema').checked=schema;
+    for(let i=0;i<2;i++){
+      const result=await h.ctx.compile(phrase);
+      assert.equal(result.plano.length,0);
+      assert.equal(result.verboDesconhecido,verb);
+      assert.match(result.fonte,i===0 ? /^IA local/ : /cache/);
+      assert.equal(h.ctx.ultimoErroModelo,null);
+    }
+    assert.equal(calls,1);
+  }
 });
 
 test('each uncached model compilation gets an independent session and destroys it',async()=>{

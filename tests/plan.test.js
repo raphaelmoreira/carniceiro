@@ -3,6 +3,43 @@ import assert from 'node:assert/strict';
 import {createPlanTools} from '../plan.js';
 const t=createPlanTools(['beirada','chegada']);
 
+test('deterministic fallback skips leading filler and recovers unknown infinitives',()=>{
+  for(const [phrase,verb] of [
+    ['Voe até B','voar'],
+    ['Por favor, voe','voar'],
+    ['Ei, boneco, por gentileza, cante','cantar'],
+    ['Por favor, dance','dançar'],
+    ['Vai dançando sem parar','dançar'],
+    ['cantar até B','cantar'],
+    ['Por favor!',''],
+  ]){
+    const result=t.compileDeterministic(phrase);
+    assert.deepEqual(result.plano,[],phrase);
+    assert.equal(result.verboDesconhecido,verb,phrase);
+  }
+});
+
+test('deterministic fallback skips supported and negated movements',()=>{
+  for(const [phrase,verb] of [
+    ['Não pule',''],
+    ['Nunca dance',''],
+    ['Por favor, não dance',''],
+    ['Não pule, voe','voar'],
+  ]){
+    const result=t.compileDeterministic(phrase);
+    assert.deepEqual(result.plano,[],phrase);
+    assert.equal(result.verboDesconhecido,verb,phrase);
+  }
+});
+
+test('deterministic fallback retains ir when it is the only movement',()=>{
+  for(const phrase of ['Ir!','Vai!','Vá até B','Por favor, ir']){
+    const result=t.compileDeterministic(phrase);
+    assert.deepEqual(result.plano,[],phrase);
+    assert.equal(result.verboDesconhecido,'ir',phrase);
+  }
+});
+
 test('DSL T1–T3 and Brazilian Portuguese variants compile without AI',()=>{
   const cases=[
     ['Sai correndo e na quarta passada pula alto e dá uma cambalhota',['correr','pular','cambalhota']],

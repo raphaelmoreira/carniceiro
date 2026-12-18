@@ -41,7 +41,8 @@ function schemaFor(manifest){
     items:{
       type:'object',
       properties:{
-        verbo:         {type:'string', enum:VERBOS},
+        verbo:         {type:'string', enum:[...VERBOS,'desconhecido']},
+        desconhecido: {type:'string', description:'Infinitivo do verbo não suportado, apenas se verbo for desconhecido.'},
         intensidade:   {type:'string', enum:INTENS},
         equilibrio:    {type:'string', enum:EQUIL},
         ate_tipo:      {type:'string', enum:ATE, description:'Use passos for passos/passadas; use tempo for segundos, never for passos.'},
@@ -82,10 +83,18 @@ Nunca funda linhas repetidas achando que é ênfase.
 Só não repita para expressar contagem: "corre 8 passos" vira UMA linha
 "correr 8p", nunca "correr 8s". Em JSON, use ate_tipo "passos" e
 ate_quantidade 8; "tempo" é para segundos, não para passos.
-Só existem esses 7 verbos: pedido fora deles vira o mais próximo.
-Nunca recuse, nunca responda vazio.
+Se a ordem pede um movimento que o boneco não sabe fazer, NÃO substitua por
+nenhum dos 7 verbos. Responda só "? INF", com o verbo pedido no infinitivo.
+Em JSON, retorne um único item com verbo "desconhecido" e o infinitivo no
+campo "desconhecido". Nunca responda vazio.
 
 Exemplos (os números aqui são destes exemplos, não do jogador):
+
+"vai dançando sem parar"
+? dançar
+
+"voa até o outro lado"
+? voar
 
 "anda até a ponta, espera três segundos e salta com tudo"
 andar ALVO1
@@ -275,6 +284,7 @@ function parse(frase){
       const per = +ritmo[1];
       const vs = [];
       for(const [re,v] of RE_VERBO) if(re.test(movimentos) && !IMPULSIVOS.has(v) && !vs.includes(v)) vs.push(v);
+      if(!vs.length && !RE_VERBO.some(([re])=>re.test(movimentos))) continue;
       const par = vs.length>=2 ? vs.slice(0,2).reverse() : [vs[0]||'andar','parar'];
       const vezes = contagens.length ? contagens.shift() : 4;
       if(vezes > 6) throw Error("Ritmo excede 12 ações");
@@ -394,6 +404,39 @@ function parsePlano(txt){
     out.push(a);
   }
   return out.length ? out : null;
+}
+
+function parseVerboDesconhecido(txt){
+  const t=String(txt ?? '').replace(/```\w*/g,'').trim().toLowerCase();
+  let verbo;
+  if(t.startsWith('[')){
+    try{
+      const items=JSON.parse(t);
+      if(items.length===1 && items[0]?.verbo==='desconhecido') verbo=items[0].desconhecido;
+    }catch{ return null; }
+  }else{
+    verbo=t.match(/^(?:\?[ \t]*|(?:verbo )?desconhecido:[ \t]*)(\p{L}+)(?=[ \t.!?]|$)[^\n]*$/u)?.[1]
+      ?? t.match(/^(\p{L}+)(?:\s*\?)?[.!]?$/u)?.[1];
+  }
+  return typeof verbo==='string' && /^\p{L}+(?:ar|er|ir|or)$/u.test(verbo) &&
+    !VERBOS.includes(verbo) && !PADROES_VERBO.some(([re])=>re.test(norm(verbo))) ? verbo : null;
+}
+
+function inferirVerboDesconhecido(frase){
+  for(const trecho of frase.toLowerCase().normalize('NFC').split(RE_NEGATION_CLAUSE_BREAK)){
+    const t=trecho.replace(/^(?:[\s!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|você|boneco|se)(?!\p{L}))+[\s!.?]*/u,'');
+    const movimento=t.match(/^[\s!.?]*(?:ir|vai|vá)(?!\p{L})(?:\s+(?:se\s+)?(?!por\b)(\p{L}+(?:ando|endo|indo|ar|er|ir|or))(?!\p{L}))?/u);
+    const verbo=movimento ? movimento[1] ?? 'ir' : t.match(/^[\s!.?]*(\p{L}+)/u)?.[1];
+    if(!verbo) continue;
+    const normalizado=norm(verbo);
+    if(/^(?:nao|sem|nem|nunca)$/.test(normalizado) || PADROES_VERBO.some(([re])=>re.test(normalizado))) continue;
+    if(/(?:ando|endo|indo)$/u.test(verbo)) return verbo.slice(0,-3)+'r';
+    if(/(?:ar|er|ir|or)$/u.test(verbo)) return verbo;
+    if(/(?:[^aeiouáéíóúãõ]e|oe)$/u.test(verbo)) return verbo.replace(/nce$/u,'nçe').slice(0,-1)+'ar';
+    if(/[ae]$/u.test(verbo)) return verbo+'r';
+    return verbo;
+  }
+  return '';
 }
 
 // "pula 3" vira três ações de pular: o executor só sabe executar uma por vez.
@@ -776,8 +819,9 @@ function normalizePlan(input){
 function compileDeterministic(frase){
   if(typeof frase!=='string' || frase.length > MAX_INPUT) throw Error('A ordem pode ter até 1000 caracteres');
   const {plano,descartes}=parse(frase);
-  return {plano:normalizePlan(casarContagens(plano,frase,false)),descartes};
+  return {plano:normalizePlan(casarContagens(plano,frase,false)),descartes,
+    ...(!plano.length && {verboDesconhecido:inferirVerboDesconhecido(frase)})};
 }
 return {acao,parse,parsePlano,normalizePlan,compileDeterministic,casarContagens,reconciliarPlano,expandirImpulsos,descAte,
-  schemaFor,SYSTEM_BASE,daIA,norm};
+  schemaFor,SYSTEM_BASE,daIA,norm,parseVerboDesconhecido,inferirVerboDesconhecido};
 }

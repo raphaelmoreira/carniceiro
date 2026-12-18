@@ -169,6 +169,8 @@
   .erro{margin-top:12px;font-size:12.5px;color:var(--alert);line-height:1.45}
   .erro code{font-family:"IBM Plex Mono",monospace;font-size:11.5px;
     background:var(--panel);border:1px solid var(--line);padding:1px 4px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
   .discard{margin-top:12px;font-size:12.5px;color:var(--muted)}
   .discard code{font-family:"IBM Plex Mono",monospace;font-size:11.5px;background:var(--panel);padding:1px 4px}
   .empty{padding:14px 0;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
@@ -356,6 +358,7 @@
       <textarea maxlength="1000" id="frase" spellcheck="false" placeholder="Qual é o seu plano para chegar ao outro lado?"></textarea>
       <p class="player-help prompt-help">Use correr, andar, pular, parar ou rastejar. Diga quantos passos ou braçadas, a força do pulo e até onde ir. <button id="example" class="ghost mini blueprint-only">Usar exemplo da fase</button></p>
       <p id="inputFeedback" class="erro" role="alert"></p>
+      <p id="unknownVerbStatus" class="sr-only" role="status" aria-live="polite"></p>
       <p class="voice-notice">Ao usar Falar, seu navegador pode enviar o áudio ao serviço de reconhecimento dele quando não houver voz local. Digitar não envia áudio.</p>
       <div class="voz" id="voz" role="status" aria-live="polite"></div>
       <div class="voz-download" id="vozDownload" hidden>
