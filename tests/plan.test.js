@@ -19,6 +19,19 @@ test('deterministic fallback skips leading filler and recovers unknown infinitiv
   }
 });
 
+test('deterministic fallback skips supported and negated movements',()=>{
+  for(const [phrase,verb] of [
+    ['Não pule',''],
+    ['Nunca dance',''],
+    ['Por favor, não dance',''],
+    ['Não pule, voe','voar'],
+  ]){
+    const result=t.compileDeterministic(phrase);
+    assert.deepEqual(result.plano,[],phrase);
+    assert.equal(result.verboDesconhecido,verb,phrase);
+  }
+});
+
 test('DSL T1–T3 and Brazilian Portuguese variants compile without AI',()=>{
   const cases=[
     ['Sai correndo e na quarta passada pula alto e dá uma cambalhota',['correr','pular','cambalhota']],

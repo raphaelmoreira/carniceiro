@@ -423,15 +423,19 @@ function parseVerboDesconhecido(txt){
 }
 
 function inferirVerboDesconhecido(frase){
-  const t=frase.toLowerCase().normalize('NFC')
-    .replace(/^(?:[\s,!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|vai|vá|ir|você|boneco|não|se)(?!\p{L}))+[\s,!.?]*/u,'');
-  const verbo=t.match(/^[\s,!.?]*(\p{L}+)/u)?.[1];
-  if(!verbo) return '';
-  if(/(?:ando|endo|indo)$/u.test(verbo)) return verbo.slice(0,-3)+'r';
-  if(/(?:ar|er|ir|or)$/u.test(verbo)) return verbo;
-  if(/(?:[^aeiouáéíóúãõ]e|oe)$/u.test(verbo)) return verbo.replace(/nce$/u,'nçe').slice(0,-1)+'ar';
-  if(/[ae]$/u.test(verbo)) return verbo+'r';
-  return verbo;
+  for(const trecho of frase.toLowerCase().normalize('NFC').split(RE_NEGATION_CLAUSE_BREAK)){
+    const t=trecho.replace(/^(?:[\s!.?]*(?:por\s+(?:favor|gentileza|obséquio)|por|favor|ei|olá|vai|vá|ir|você|boneco|se)(?!\p{L}))+[\s!.?]*/u,'');
+    const verbo=t.match(/^[\s!.?]*(\p{L}+)/u)?.[1];
+    if(!verbo) continue;
+    const normalizado=norm(verbo);
+    if(/^(?:nao|sem|nem|nunca)$/.test(normalizado) || PADROES_VERBO.some(([re])=>re.test(normalizado))) continue;
+    if(/(?:ando|endo|indo)$/u.test(verbo)) return verbo.slice(0,-3)+'r';
+    if(/(?:ar|er|ir|or)$/u.test(verbo)) return verbo;
+    if(/(?:[^aeiouáéíóúãõ]e|oe)$/u.test(verbo)) return verbo.replace(/nce$/u,'nçe').slice(0,-1)+'ar';
+    if(/[ae]$/u.test(verbo)) return verbo+'r';
+    return verbo;
+  }
+  return '';
 }
 
 // "pula 3" vira três ações de pular: o executor só sabe executar uma por vez.
