@@ -175,6 +175,7 @@ const cachePlano = new Map();
 const chaveCache = frase => JSON.stringify([MANIFEST,!!$('usarSchema').checked,frase]);
 
 async function compileWithModel(frase, base){
+  const generation=modelGeneration;
   const ch = chaveCache(frase);
   if(cachePlano.has(ch)){
     ultimaLatencia = 0;
@@ -182,6 +183,7 @@ async function compileWithModel(frase, base){
     return {...result,plano:result.plano.map(a=>({...a})),emCache:true};
   }
   const r = await compileWithModelReal(frase);
+  if(generation!==modelGeneration) throw new DOMException('Cancelado','AbortError');
   if(!r) return null;
   try{
     if(r.verboDesconhecido){
@@ -600,6 +602,14 @@ $('mfechar').addEventListener('click', () => $('backdrop').classList.remove('on'
 $('backdrop').addEventListener('click', e => { if(e.target === $('backdrop')) $('backdrop').classList.remove('on'); });
 $('mrever').addEventListener('click', async () => { await checkModel(); syncModal(); if(blueprint) await $('mdiag').click(); });
 $('baixar2').addEventListener('click', baixarModelo);
+$('limparDados').addEventListener('click', () => {
+  if(downloadEmCurso || $('mbench').disabled ||
+    !window.confirm('Apagar o cache de planos do jogo e encerrar a sessão da IA local?')) return;
+  invalidateCompilation();
+  cachePlano.clear();
+  pintaSessao();
+  $('limparStatus').textContent = 'Pronto: cache do jogo apagado.';
+});
 $('mbench').addEventListener('click', async () => {
   const out = $('bench'); out.style.display = '';
   if(await checkModel() !== 'available'){
@@ -607,6 +617,7 @@ $('mbench').addEventListener('click', async () => {
     return;
   }
   const b = $('mbench'); b.disabled = true; b.textContent = 'medindo…';
+  $('limparDados').disabled = true;
   const L = ['medindo — cada linha é uma chamada real à IA local', ''];
   const pinta = () => out.textContent = L.join('\n');
   const FRASE = 'corre 8 passos, pula e continua correndo até o final';
@@ -649,6 +660,7 @@ $('mbench').addEventListener('click', async () => {
   L.push('  7 vs 8  -> custo do responseConstraint');
   pinta();
   b.disabled = false; b.textContent = 'Medir latência';
+  $('limparDados').disabled = downloadEmCurso;
 });
 $('mdiag').addEventListener('click', async () => {
   const out = $('mout'); out.style.display = '';
@@ -684,6 +696,7 @@ $('mdiag').addEventListener('click', async () => {
 });
 
 function syncModal(){
+  $('limparDados').disabled = downloadEmCurso || $('mbench').disabled;
   const rot = MODEL_LABELS[modelStatus] || 'indisponível';
   const detalhe = !blueprint && modelStatus==='error'
     ? 'Não foi possível verificar a IA local. Você pode continuar jogando sem ela.' : modelDetail;

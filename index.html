@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="One Prompt Man: você narra, o boneco tenta. Planeje os movimentos em uma única ordem e assista ao caos, com IA local opcional.">
-<title>One Prompt Man · Você narra. Ele tenta.</title>
+<meta name="description" content="One Prompt Man: Você prompta. Ele tenta. Planeje os movimentos em uma única ordem e assista ao caos, com IA local opcional.">
+<title>One Prompt Man · Você prompta. Ele tenta.</title>
 <meta name="theme-color" content="#1F49C7">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://raphaelmoreira.github.io/one-prompt-man/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="One Prompt Man">
-<meta property="og:description" content="Você narra. Ele tenta. Uma ordem, um boneco e muitas maneiras de dar errado.">
+<meta property="og:description" content="Você prompta. Ele tenta. Uma ordem, um boneco e muitas maneiras de dar errado.">
 <meta property="og:url" content="https://raphaelmoreira.github.io/one-prompt-man/">
 <meta property="og:image" content="https://raphaelmoreira.github.io/one-prompt-man/assets/social-card.png">
 <meta property="og:image:width" content="1200">
@@ -77,20 +77,22 @@
   .conta.ok{border-color:var(--trace);color:var(--trace);font-weight:500}
 
   .backdrop{position:fixed;inset:0;background:rgba(20,23,19,.45);z-index:40;
-    display:none;align-items:flex-start;justify-content:center;padding:24px 20px;overflow:auto}
+    display:none;align-items:flex-start;justify-content:center;padding:12px 20px;overflow:auto}
   .backdrop.on{display:flex}
-  .modal{background:var(--paper);border:1px solid var(--rule);max-width:800px;width:100%;
-    min-width:0;overflow-wrap:anywhere;padding:22px 24px 24px}
+  .modal{background:var(--paper);border:1px solid var(--rule);max-width:960px;width:100%;
+    min-width:0;overflow-wrap:anywhere;padding:16px 24px}
   .modal h2{font-size:15px;font-weight:600;margin:0 0 4px}
-  .modal .lead{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .modal .lead{color:var(--muted);font-size:13px;margin:0 0 8px}
   .modal h3{font-size:13.5px;font-weight:600;margin:0 0 4px}
   .modal ol.lead{padding-left:20px}
   .modal ol.lead li+li{margin-top:4px}
   .modal code{font-family:"IBM Plex Mono",monospace;font-size:12px;
     background:var(--panel);border:1px solid var(--line);padding:1px 5px;white-space:normal}
-  .modal .nota{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
+  .modal .nota{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);
     font-size:12.5px;color:var(--muted);line-height:1.5}
-  .modal .fecha{display:flex;gap:8px;margin-top:18px;align-items:center;flex-wrap:wrap}
+  .modal .nota p{margin:0 0 4px}
+  .modal .limpeza{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+  .modal .fecha{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
   .modal .estado{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted)}
   .build{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--paper);background:var(--rule);padding:1px 6px}
 
@@ -275,7 +277,7 @@
           </g>
         </svg>
       </h1>
-      <p class="sub">Você narra.<br>Ele tenta.</p>
+      <p class="sub">Você prompta.<br>Ele tenta.</p>
     </div>
     <div class="motor blueprint-only">
       <label><input type="radio" name="motor" value="auto" checked> IA local (se disponível)</label>
@@ -331,6 +333,12 @@
         O contador no campo mostra o limite de palavras da fase.</p>
 
       <div class="nota">
+        <p>One Prompt Man só pode iniciar o download do modelo local depois que o navegador disponibilizar a Prompt API.</p>
+        <div class="limpeza">
+          <button id="limparDados" class="ghost">Limpar tudo que baixou</button>
+          <span id="limparStatus" role="status"></span>
+        </div>
+        <p>O botão limpa o cache do jogo, mas não remove o modelo baixado pelo navegador.</p>
         Requisitos e configuração:
         <a href="https://developer.chrome.com/docs/ai/prompt-api" target="_blank" rel="noopener">Chrome</a> ·
         <a href="https://learn.microsoft.com/en-us/microsoft-edge/web-ai/prompt-api" target="_blank" rel="noopener">Edge</a>.

@@ -35,12 +35,21 @@ test('Fase 1 mirrors the start and finish in the canvas frame',()=>{
   assert.ok(x1<=width);
 });
 
-test('Como jogar labels the help dialog and starts with the local AI description',()=>{
+test('Como jogar shows the requested browser instructions and download note',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(page,/<button id="ajuda"[^>]*>Como jogar<\/button>/);
   assert.match(page,/<h2 id="mtit">Como jogar<\/h2>\s*<h3>IA local \(suporte a Chrome ou Edge\)<\/h3>\s*<p class="lead">O modelo roda no seu navegador local\. Gemini Nano no Chrome e o modelo fornecido pela Microsoft no Edge\.<\/p>/);
   assert.match(page,/<h3>Chrome<\/h3>\s*<ol class="lead">\s*<li>Use Chrome desktop atualizado \(Prompt API disponível na versão 148 ou superior\)\. Android e iOS não oferecem este modelo local\.<\/li>\s*<li>Confira em <code>chrome:\/\/on-device-internals<\/code> os estados e registros do modelo\.<\/li>\s*<li>O Chrome exige 22 GB livres no disco e GPU com mais de 4 GB de VRAM, ou CPU com pelo menos 16 GB de RAM e 4 núcleos\. O download inicial precisa de conexão não limitada\.<\/li>\s*<\/ol>/);
   assert.match(page,/<h3>Microsoft Edge<\/h3>\s*<ol class="lead">\s*<li>A Prompt API ainda é experimental\. Para testar no seu computador, use Edge 158\+ e abra <code>edge:\/\/flags<\/code>\. Busque <b>Prompt API<\/b>, selecione <b>Enabled<\/b> e reinicie o Edge\.<\/li>\s*<li>Confira <b>Configurações → Copilot e IA → IA no dispositivo<\/b> e <code>edge:\/\/on-device-internals<\/code>\. O suporte depende também do sistema, GPU, espaço em disco e políticas do navegador\.<\/li>\s*<li>Habilitar essa flag vale só para seu navegador\.<\/li>\s*<\/ol>/);
+  assert.match(page,/<div class="nota">\s*<p>One Prompt Man só pode iniciar o download do modelo local depois que o navegador disponibilizar a Prompt API\.<\/p>/);
+  assert.match(page,/<button id="limparDados"[^>]*>Limpar tudo que baixou<\/button>/);
+});
+
+test('the subtitle keeps the new wording in the header and page metadata',()=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(page,/<p class="sub">Você prompta\.<br>Ele tenta\.<\/p>/);
+  assert.match(page,/<title>One Prompt Man · Você prompta\. Ele tenta\.<\/title>/);
+  assert.match(page,/<meta property="og:description" content="Você prompta\. Ele tenta\./);
 });
 
 test('unknown verb announcements use a visually hidden live region',()=>{
